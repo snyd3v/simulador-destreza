@@ -1,5 +1,12 @@
 import type { GameConfig, Hand, PathData } from '../types.ts'
 import { formatPercent, formatTime } from '../format.ts'
+import {
+  AREA_GAP,
+  LABEL_SPACE,
+  PADDING,
+  TITLE_SPACE,
+  type GameLayout,
+} from './layout.ts'
 import { getHandResult, HANDS, type SimulationState } from './simulation.ts'
 
 const COLORS = {
@@ -25,16 +32,10 @@ const HAND_LABELS: Readonly<Record<Hand, string>> = {
   right: 'Derecha (← / →)',
 }
 
-const PADDING = 24
-const AREA_GAP = 40
-const LABEL_SPACE = 28
-const TITLE_SPACE = 32
-const HUD_HEIGHT = 60
 const SAMPLE_STEP = 4
 
-// Alto de la zona visible de cada área en el juego, y posición de la bolita dentro de ella
-// (0 = arriba, 1 = abajo). Con 0.75 queda en el tercio inferior y se ve el camino por delante.
-const VIEW_HEIGHT = 600
+// Posición de la bolita dentro de la zona visible de cada área (0 = arriba, 1 = abajo).
+// Con 0.75 queda en el tercio inferior y se ve el camino por delante.
 const BALL_SCREEN_FRACTION = 0.75
 
 export interface CanvasSize {
@@ -47,14 +48,6 @@ export function overviewSize(config: GameConfig, scale: number): CanvasSize {
   return {
     width: PADDING * 2 + config.areaWidth * scale * 2 + AREA_GAP,
     height: PADDING * 2 + LABEL_SPACE + config.courseLength * scale,
-  }
-}
-
-// Tamaño en píxeles CSS de la vista de juego.
-export function gameSize(config: GameConfig): CanvasSize {
-  return {
-    width: PADDING * 2 + config.areaWidth * 2 + AREA_GAP,
-    height: PADDING * 2 + TITLE_SPACE + LABEL_SPACE + VIEW_HEIGHT + HUD_HEIGHT,
   }
 }
 
@@ -233,50 +226,54 @@ export function drawCourseOverview(
 }
 
 // Dibuja el juego: cada área muestra el tramo de camino cercano a su bolita, que queda fija en
-// el tercio inferior mientras el camino se desplaza hacia abajo.
-export function drawGame(ctx: CanvasRenderingContext2D, state: SimulationState): void {
+// el tercio inferior mientras el camino se desplaza hacia abajo. El mundo se dibuja con el zoom
+// de `layout`; los textos (cronómetros, etiquetas) mantienen su tamaño.
+export function drawGame(ctx: CanvasRenderingContext2D, state: SimulationState, layout: GameLayout): void {
   const { config } = state
-  const size = gameSize(config)
+  const { zoom, areaTop, viewHeight } = layout
   ctx.fillStyle = COLORS.background
-  ctx.fillRect(0, 0, size.width, size.height)
+  ctx.fillRect(0, 0, layout.width, layout.height)
 
-  const areaTop = PADDING + TITLE_SPACE + LABEL_SPACE
-  const ballScreenY = areaTop + VIEW_HEIGHT * BALL_SCREEN_FRACTION
+  drawTotalTime(ctx, state, layout.width)
 
-  drawTotalTime(ctx, state, size.width)
+  // Alto visible y posición de la bolita, en unidades del mundo (antes del zoom).
+  const worldView = viewHeight / zoom
+  const ballWorldY = worldView * BALL_SCREEN_FRACTION
 
   for (const hand of HANDS) {
     const path = state.paths[hand]
     const ball = state.balls[hand]
-    const left = PADDING + (hand === 'left' ? 0 : config.areaWidth + AREA_GAP)
-    const toScreenX = (x: number): number => left + x
-    const toScreenY = (y: number): number => ballScreenY - (y - ball.y)
+    const left = PADDING + (hand === 'left' ? 0 : layout.areaWidth + AREA_GAP)
+    const toScreenX = (x: number): number => x
+    const toScreenY = (y: number): number => ballWorldY - (y - ball.y)
 
     drawHandLabel(ctx, HAND_LABELS[hand], left, PADDING + TITLE_SPACE + 14)
-    drawHandHud(ctx, state, hand, left, areaTop + VIEW_HEIGHT)
+    drawHandHud(ctx, state, hand, left, areaTop + viewHeight)
 
     ctx.save()
     ctx.beginPath()
-    ctx.rect(left, areaTop, config.areaWidth, VIEW_HEIGHT)
+    ctx.rect(left, areaTop, layout.areaWidth, viewHeight)
     ctx.clip()
+    ctx.translate(left, areaTop)
+    ctx.scale(zoom, zoom)
 
     ctx.fillStyle = COLORS.area
-    ctx.fillRect(left, areaTop, config.areaWidth, VIEW_HEIGHT)
+    ctx.fillRect(0, 0, config.areaWidth, worldView)
 
     // Tramo del recorrido que cabe en pantalla, acotado a [0, meta].
-    const visibleFrom = Math.max(0, ball.y - VIEW_HEIGHT * (1 - BALL_SCREEN_FRACTION))
-    const visibleTo = Math.min(path.length, ball.y + VIEW_HEIGHT * BALL_SCREEN_FRACTION)
+    const visibleFrom = Math.max(0, ball.y - worldView * (1 - BALL_SCREEN_FRACTION))
+    const visibleTo = Math.min(path.length, ball.y + worldView * BALL_SCREEN_FRACTION)
     if (visibleTo > visibleFrom) {
       const ys = sampleRange(visibleFrom, visibleTo)
       fillPathBand(ctx, path, ys, toScreenX, toScreenY)
       strokePathCenter(ctx, path, ys, toScreenX, toScreenY)
     }
 
-    drawMarker(ctx, left, config.areaWidth, toScreenY(0), 'SALIDA', true)
-    drawMarker(ctx, left, config.areaWidth, toScreenY(path.length), 'META', false)
+    drawMarker(ctx, 0, config.areaWidth, toScreenY(0), 'SALIDA', true)
+    drawMarker(ctx, 0, config.areaWidth, toScreenY(path.length), 'META', false)
 
     ctx.beginPath()
-    ctx.arc(toScreenX(ball.x), ballScreenY, config.ballRadius, 0, Math.PI * 2)
+    ctx.arc(toScreenX(ball.x), ballWorldY, config.ballRadius, 0, Math.PI * 2)
     ctx.fillStyle = BALL_COLORS[hand]
     ctx.fill()
     ctx.strokeStyle = ball.outside ? COLORS.ballOutside : COLORS.ballOutline
@@ -286,23 +283,22 @@ export function drawGame(ctx: CanvasRenderingContext2D, state: SimulationState):
     ctx.restore()
     ctx.strokeStyle = COLORS.areaBorder
     ctx.lineWidth = 1
-    ctx.strokeRect(left, areaTop, config.areaWidth, VIEW_HEIGHT)
+    ctx.strokeRect(left, areaTop, layout.areaWidth, viewHeight)
   }
 }
 
 // Cuenta regresiva: oscurece el juego y muestra el número grande en el centro de las áreas.
 export function drawCountdown(
   ctx: CanvasRenderingContext2D,
-  config: GameConfig,
+  layout: GameLayout,
   value: number,
   label: string = 'Prepárate',
 ): void {
-  const size = gameSize(config)
-  const centerX = size.width / 2
-  const centerY = PADDING + TITLE_SPACE + LABEL_SPACE + VIEW_HEIGHT / 2
+  const centerX = layout.width / 2
+  const centerY = layout.areaTop + layout.viewHeight / 2
 
   ctx.fillStyle = 'rgba(8, 10, 14, 0.7)'
-  ctx.fillRect(0, 0, size.width, size.height)
+  ctx.fillRect(0, 0, layout.width, layout.height)
 
   ctx.fillStyle = COLORS.text
   ctx.textAlign = 'center'
@@ -318,13 +314,12 @@ export function drawCountdown(
 }
 
 // Pausa: oscurece el juego congelado e indica cómo continuar.
-export function drawPause(ctx: CanvasRenderingContext2D, config: GameConfig): void {
-  const size = gameSize(config)
-  const centerX = size.width / 2
-  const centerY = PADDING + TITLE_SPACE + LABEL_SPACE + VIEW_HEIGHT / 2
+export function drawPause(ctx: CanvasRenderingContext2D, layout: GameLayout): void {
+  const centerX = layout.width / 2
+  const centerY = layout.areaTop + layout.viewHeight / 2
 
   ctx.fillStyle = 'rgba(8, 10, 14, 0.75)'
-  ctx.fillRect(0, 0, size.width, size.height)
+  ctx.fillRect(0, 0, layout.width, layout.height)
 
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'

@@ -2,8 +2,9 @@ import './ui/styles.css'
 import { DEFAULT_CONFIG } from './game/config.ts'
 import { COUNTDOWN_SECONDS, RESUME_COUNTDOWN_SECONDS, countdownValue } from './game/countdown.ts'
 import { createInput } from './game/input.ts'
+import { DEFAULT_ZOOM, computeLayout } from './game/layout.ts'
 import { generatePaths } from './game/path.ts'
-import { drawCountdown, drawGame, drawPause, gameSize, setupCanvas } from './game/renderer.ts'
+import { drawCountdown, drawGame, drawPause, setupCanvas } from './game/renderer.ts'
 import { randomSeed } from './game/rng.ts'
 import { createSimulation, getExerciseResult, stepSimulation } from './game/simulation.ts'
 import { showMenu, showResults } from './ui/screens.ts'
@@ -36,7 +37,11 @@ function startGame(seed: number): void {
   if (!canvas) throw new Error('Faltan elementos de la pantalla de juego')
 
   const config = DEFAULT_CONFIG
-  const ctx = setupCanvas(canvas, gameSize(config))
+  const layout = computeLayout(config, DEFAULT_ZOOM, {
+    width: document.documentElement.clientWidth,
+    height: window.innerHeight,
+  })
+  const ctx = setupCanvas(canvas, layout)
   const state = createSimulation(generatePaths(seed, config), config)
   const input = createInput()
   input.setCapturing(true)
@@ -62,8 +67,8 @@ function startGame(seed: number): void {
       countdownStart ??= now
       const value = countdownValue((now - countdownStart) / 1000, countdownTotal)
       if (value !== null) {
-        drawGame(ctx, state)
-        drawCountdown(ctx, config, value, countdownLabel)
+        drawGame(ctx, state, layout)
+        drawCountdown(ctx, layout, value, countdownLabel)
         frameId = requestAnimationFrame(frame)
         return
       }
@@ -79,7 +84,7 @@ function startGame(seed: number): void {
       (now - last) / 1000,
     )
     last = now
-    drawGame(ctx, state)
+    drawGame(ctx, state, layout)
 
     if (state.finished) {
       phase = 'finished'
@@ -97,8 +102,8 @@ function startGame(seed: number): void {
     cancelAnimationFrame(frameId)
     phase = 'paused'
     input.clear()
-    drawGame(ctx, state)
-    drawPause(ctx, config)
+    drawGame(ctx, state, layout)
+    drawPause(ctx, layout)
   }
 
   // Reanuda con una cuenta corta; el cronómetro sigue donde se quedó.
