@@ -289,3 +289,25 @@ export function drawGame(ctx: CanvasRenderingContext2D, state: SimulationState):
     ctx.strokeRect(left, areaTop, config.areaWidth, VIEW_HEIGHT)
   }
 }
+
+// Cuenta regresiva: oscurece el juego y muestra el número grande en el centro de las áreas.
+export function drawCountdown(ctx: CanvasRenderingContext2D, config: GameConfig, value: number): void {
+  const size = gameSize(config)
+  const centerX = size.width / 2
+  const centerY = PADDING + TITLE_SPACE + LABEL_SPACE + VIEW_HEIGHT / 2
+
+  ctx.fillStyle = 'rgba(8, 10, 14, 0.7)'
+  ctx.fillRect(0, 0, size.width, size.height)
+
+  ctx.fillStyle = COLORS.text
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.font = `20px ${MONO_FONT}`
+  ctx.fillText('Prepárate', centerX, centerY - 90)
+  ctx.fillStyle = COLORS.line
+  ctx.font = `bold 140px ${MONO_FONT}`
+  ctx.fillText(String(value), centerX, centerY)
+
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'alphabetic'
+}
