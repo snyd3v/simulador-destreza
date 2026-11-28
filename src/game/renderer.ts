@@ -1,4 +1,5 @@
 import type { GameConfig, Hand, PathData } from '../types.ts'
+import { HANDS, type SimulationState } from './simulation.ts'
 
 const COLORS = {
   background: '#12151b',
@@ -9,9 +10,14 @@ const COLORS = {
   controlPoint: '#e8c25a',
   line: '#e6e8ee',
   text: '#c9ced9',
+  ballOutline: '#ffffff',
 } as const
 
-const HANDS: readonly Hand[] = ['left', 'right']
+const BALL_COLORS: Readonly<Record<Hand, string>> = {
+  left: '#4fa3ff',
+  right: '#ff9f43',
+}
+
 const HAND_LABELS: Readonly<Record<Hand, string>> = {
   left: 'Izquierda (A / D)',
   right: 'Derecha (← / →)',
@@ -21,6 +27,11 @@ const PADDING = 24
 const AREA_GAP = 40
 const LABEL_SPACE = 28
 const SAMPLE_STEP = 4
+
+// Alto de la zona visible de cada área en el juego, y posición de la bolita dentro de ella
+// (0 = arriba, 1 = abajo). Con 0.75 queda en el tercio inferior y se ve el camino por delante.
+const VIEW_HEIGHT = 600
+const BALL_SCREEN_FRACTION = 0.75
 
 export interface CanvasSize {
   readonly width: number
@@ -35,6 +46,14 @@ export function overviewSize(config: GameConfig, scale: number): CanvasSize {
   }
 }
 
+// Tamaño en píxeles CSS de la vista de juego.
+export function gameSize(config: GameConfig): CanvasSize {
+  return {
+    width: PADDING * 2 + config.areaWidth * 2 + AREA_GAP,
+    height: PADDING * 2 + LABEL_SPACE + VIEW_HEIGHT,
+  }
+}
+
 // Ajusta el canvas al tamaño CSS dado y a la densidad de píxeles de la pantalla.
 export function setupCanvas(canvas: HTMLCanvasElement, size: CanvasSize): CanvasRenderingContext2D {
   const ratio = window.devicePixelRatio || 1
@@ -46,6 +65,83 @@ export function setupCanvas(canvas: HTMLCanvasElement, size: CanvasSize): Canvas
   if (!ctx) throw new Error('El navegador no permite usar canvas 2D')
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
   return ctx
+}
+
+type ToScreen = (value: number) => number
+
+// Valores de `y` entre `from` y `to`, cada SAMPLE_STEP, incluyendo ambos extremos.
+function sampleRange(from: number, to: number): number[] {
+  const samples: number[] = []
+  for (let y = from; y < to; y += SAMPLE_STEP) samples.push(y)
+  samples.push(to)
+  return samples
+}
+
+// Dibuja el camino como un polígono: borde izquierdo subiendo y borde derecho bajando.
+function fillPathBand(
+  ctx: CanvasRenderingContext2D,
+  path: PathData,
+  ys: readonly number[],
+  toScreenX: ToScreen,
+  toScreenY: ToScreen,
+): void {
+  ctx.beginPath()
+  ys.forEach((y, i) => {
+    const x = toScreenX(path.centroX(y) - path.width / 2)
+    if (i === 0) ctx.moveTo(x, toScreenY(y))
+    else ctx.lineTo(x, toScreenY(y))
+  })
+  for (let i = ys.length - 1; i >= 0; i--) {
+    ctx.lineTo(toScreenX(path.centroX(ys[i]) + path.width / 2), toScreenY(ys[i]))
+  }
+  ctx.closePath()
+  ctx.fillStyle = COLORS.path
+  ctx.fill()
+}
+
+function strokePathCenter(
+  ctx: CanvasRenderingContext2D,
+  path: PathData,
+  ys: readonly number[],
+  toScreenX: ToScreen,
+  toScreenY: ToScreen,
+): void {
+  ctx.beginPath()
+  ys.forEach((y, i) => {
+    const x = toScreenX(path.centroX(y))
+    if (i === 0) ctx.moveTo(x, toScreenY(y))
+    else ctx.lineTo(x, toScreenY(y))
+  })
+  ctx.strokeStyle = COLORS.pathCenter
+  ctx.lineWidth = 1
+  ctx.stroke()
+}
+
+// Línea horizontal de salida o meta con su rótulo.
+function drawMarker(
+  ctx: CanvasRenderingContext2D,
+  left: number,
+  width: number,
+  screenY: number,
+  label: string,
+  labelAbove: boolean,
+): void {
+  ctx.strokeStyle = COLORS.line
+  ctx.fillStyle = COLORS.text
+  ctx.lineWidth = 2
+  ctx.font = '12px system-ui, sans-serif'
+  ctx.beginPath()
+  ctx.moveTo(left, screenY)
+  ctx.lineTo(left + width, screenY)
+  ctx.stroke()
+  ctx.fillText(label, left + 4, labelAbove ? screenY - 4 : screenY + 14)
+}
+
+function drawHandLabel(ctx: CanvasRenderingContext2D, text: string, left: number): void {
+  ctx.fillStyle = COLORS.text
+  ctx.font = '14px system-ui, sans-serif'
+  ctx.textBaseline = 'alphabetic'
+  ctx.fillText(text, left, PADDING + 14)
 }
 
 // Dibuja los dos caminos completos, estáticos, con la salida abajo y la meta arriba.
@@ -70,10 +166,7 @@ export function drawCourseOverview(
     const toScreenX = (x: number): number => left + x * scale
     const toScreenY = (y: number): number => startY - y * scale
 
-    ctx.fillStyle = COLORS.text
-    ctx.font = '14px system-ui, sans-serif'
-    ctx.textBaseline = 'alphabetic'
-    ctx.fillText(`${HAND_LABELS[hand]} · semilla ${path.seed}`, left, PADDING + 14)
+    drawHandLabel(ctx, `${HAND_LABELS[hand]} · semilla ${path.seed}`, left)
 
     ctx.fillStyle = COLORS.area
     ctx.fillRect(left, areaTop, areaWidth, courseHeight)
@@ -81,37 +174,10 @@ export function drawCourseOverview(
     ctx.lineWidth = 1
     ctx.strokeRect(left, areaTop, areaWidth, courseHeight)
 
-    // Camino: polígono entre el borde izquierdo (subiendo) y el derecho (bajando).
-    const samples: number[] = []
-    for (let y = 0; y < path.length; y += SAMPLE_STEP) samples.push(y)
-    samples.push(path.length)
+    const ys = sampleRange(0, path.length)
+    fillPathBand(ctx, path, ys, toScreenX, toScreenY)
+    strokePathCenter(ctx, path, ys, toScreenX, toScreenY)
 
-    ctx.beginPath()
-    samples.forEach((y, i) => {
-      const x = toScreenX(path.centroX(y) - path.width / 2)
-      if (i === 0) ctx.moveTo(x, toScreenY(y))
-      else ctx.lineTo(x, toScreenY(y))
-    })
-    for (let i = samples.length - 1; i >= 0; i--) {
-      const y = samples[i]
-      ctx.lineTo(toScreenX(path.centroX(y) + path.width / 2), toScreenY(y))
-    }
-    ctx.closePath()
-    ctx.fillStyle = COLORS.path
-    ctx.fill()
-
-    // Línea central.
-    ctx.beginPath()
-    samples.forEach((y, i) => {
-      const x = toScreenX(path.centroX(y))
-      if (i === 0) ctx.moveTo(x, toScreenY(y))
-      else ctx.lineTo(x, toScreenY(y))
-    })
-    ctx.strokeStyle = COLORS.pathCenter
-    ctx.lineWidth = 1
-    ctx.stroke()
-
-    // Puntos de control.
     ctx.fillStyle = COLORS.controlPoint
     for (const point of path.points) {
       ctx.beginPath()
@@ -119,21 +185,62 @@ export function drawCourseOverview(
       ctx.fill()
     }
 
-    // Salida y meta.
-    ctx.strokeStyle = COLORS.line
-    ctx.fillStyle = COLORS.text
-    ctx.lineWidth = 2
-    ctx.font = '12px system-ui, sans-serif'
-    for (const [y, label] of [
-      [0, 'SALIDA'],
-      [path.length, 'META'],
-    ] as const) {
-      const screenY = toScreenY(y)
-      ctx.beginPath()
-      ctx.moveTo(left, screenY)
-      ctx.lineTo(left + areaWidth, screenY)
-      ctx.stroke()
-      ctx.fillText(label, left + 4, y === 0 ? screenY - 4 : screenY + 14)
+    drawMarker(ctx, left, areaWidth, toScreenY(0), 'SALIDA', true)
+    drawMarker(ctx, left, areaWidth, toScreenY(path.length), 'META', false)
+  }
+}
+
+// Dibuja el juego: cada área muestra el tramo de camino cercano a su bolita, que queda fija en
+// el tercio inferior mientras el camino se desplaza hacia abajo.
+export function drawGame(ctx: CanvasRenderingContext2D, state: SimulationState): void {
+  const { config } = state
+  const size = gameSize(config)
+  ctx.fillStyle = COLORS.background
+  ctx.fillRect(0, 0, size.width, size.height)
+
+  const areaTop = PADDING + LABEL_SPACE
+  const ballScreenY = areaTop + VIEW_HEIGHT * BALL_SCREEN_FRACTION
+
+  for (const hand of HANDS) {
+    const path = state.paths[hand]
+    const ball = state.balls[hand]
+    const left = PADDING + (hand === 'left' ? 0 : config.areaWidth + AREA_GAP)
+    const toScreenX = (x: number): number => left + x
+    const toScreenY = (y: number): number => ballScreenY - (y - ball.y)
+
+    drawHandLabel(ctx, HAND_LABELS[hand], left)
+
+    ctx.save()
+    ctx.beginPath()
+    ctx.rect(left, areaTop, config.areaWidth, VIEW_HEIGHT)
+    ctx.clip()
+
+    ctx.fillStyle = COLORS.area
+    ctx.fillRect(left, areaTop, config.areaWidth, VIEW_HEIGHT)
+
+    // Tramo del recorrido que cabe en pantalla, acotado a [0, meta].
+    const visibleFrom = Math.max(0, ball.y - VIEW_HEIGHT * (1 - BALL_SCREEN_FRACTION))
+    const visibleTo = Math.min(path.length, ball.y + VIEW_HEIGHT * BALL_SCREEN_FRACTION)
+    if (visibleTo > visibleFrom) {
+      const ys = sampleRange(visibleFrom, visibleTo)
+      fillPathBand(ctx, path, ys, toScreenX, toScreenY)
+      strokePathCenter(ctx, path, ys, toScreenX, toScreenY)
     }
+
+    drawMarker(ctx, left, config.areaWidth, toScreenY(0), 'SALIDA', true)
+    drawMarker(ctx, left, config.areaWidth, toScreenY(path.length), 'META', false)
+
+    ctx.beginPath()
+    ctx.arc(toScreenX(ball.x), ballScreenY, config.ballRadius, 0, Math.PI * 2)
+    ctx.fillStyle = BALL_COLORS[hand]
+    ctx.fill()
+    ctx.strokeStyle = COLORS.ballOutline
+    ctx.lineWidth = 2
+    ctx.stroke()
+
+    ctx.restore()
+    ctx.strokeStyle = COLORS.areaBorder
+    ctx.lineWidth = 1
+    ctx.strokeRect(left, areaTop, config.areaWidth, VIEW_HEIGHT)
   }
 }
