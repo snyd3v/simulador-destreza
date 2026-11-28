@@ -8,6 +8,9 @@ import { drawCountdown, drawGame, drawPause, setupCanvas } from './game/renderer
 import { randomSeed } from './game/rng.ts'
 import { createSimulation, getExerciseResult, stepSimulation } from './game/simulation.ts'
 import { showMenu, showResults } from './ui/screens.ts'
+import { initTheme } from './ui/theme.ts'
+
+initTheme()
 
 const app = document.querySelector<HTMLDivElement>('#app')
 if (!app) throw new Error('No se encontró el contenedor #app')
