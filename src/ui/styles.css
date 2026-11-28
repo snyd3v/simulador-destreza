@@ -1,7 +1,85 @@
+/* ==========================================================================
+   Tokens de diseño
+   Los colores dependen del tema: oscuro por defecto y claro con
+   <html data-theme="light">. El resto (forma, espacio, tipografía) es común.
+   ========================================================================== */
+
 :root {
-  font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
-  color-scheme: dark;
+  /* Forma */
+  --radius-sm: 5px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+
+  /* Espacio */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+
+  /* Tipografía */
+  --font-sans: system-ui, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, Consolas, monospace;
+  --text-sm: 0.9rem;
+  --text-base: 1rem;
+  --text-md: 1.05rem;
+  --text-lg: 1.2rem;
+
+  font-family: var(--font-sans);
 }
+
+/* Tema oscuro (por defecto) */
+:root,
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --color-bg: #12151b;
+  --color-surface: #1f2733;
+  --color-surface-hover: #28323f;
+  --color-text: #e6e8ee;
+  --color-text-muted: #98a1b3;
+  /* Separadores decorativos y bordes de controles (contraste ≥ 3:1) */
+  --color-border: #323a49;
+  --color-border-strong: #62728f;
+  --color-accent: #2f5f9a;
+  --color-accent-hover: #3a70b3;
+  --color-accent-border: #4f8fd8;
+  --color-on-accent: #ffffff;
+  --color-danger: #f08a8a;
+  --color-success: #44cc88;
+  --color-focus: #8ab4ff;
+
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-md: 0 8px 24px rgb(0 0 0 / 0.45);
+}
+
+/* Tema claro */
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --color-bg: #f5f6fa;
+  --color-surface: #ffffff;
+  --color-surface-hover: #eceff6;
+  --color-text: #1a2030;
+  --color-text-muted: #566074;
+  --color-border: #dde2ec;
+  --color-border-strong: #7d889d;
+  --color-accent: #2457c5;
+  --color-accent-hover: #1d489f;
+  --color-accent-border: #1d489f;
+  --color-on-accent: #ffffff;
+  --color-danger: #b3261e;
+  --color-success: #17744a;
+  --color-focus: #2457c5;
+
+  --shadow-sm: 0 1px 2px rgb(20 30 60 / 0.12);
+  --shadow-md: 0 8px 24px rgb(20 30 60 / 0.14);
+}
+
+/* ==========================================================================
+   Base
+   ========================================================================== */
 
 *,
 *::before,
@@ -12,6 +90,8 @@
 body {
   margin: 0;
   min-height: 100vh;
+  background: var(--color-bg);
+  color: var(--color-text);
 }
 
 #app {
@@ -20,34 +100,36 @@ body {
   min-height: 100vh;
 }
 
+/* Los valores de relleno sueltos (0.55rem, 1.1rem, 0.7rem) se normalizan en el rediseño de U4. */
 button {
   padding: 0.55rem 1.1rem;
-  border: 1px solid #3d4a60;
-  border-radius: 8px;
-  background: #1f2733;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
   color: inherit;
   font: inherit;
   cursor: pointer;
 }
 
 button:hover {
-  background: #28323f;
+  background: var(--color-surface-hover);
 }
 
 button.primary {
-  border-color: #4f8fd8;
-  background: #2f5f9a;
+  border-color: var(--color-accent-border);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
 }
 
 button.primary:hover {
-  background: #3a70b3;
+  background: var(--color-accent-hover);
 }
 
 input[type='text'] {
-  padding: 0.5rem 0.7rem;
-  border: 1px solid #3d4a60;
-  border-radius: 8px;
-  background: #12151b;
+  padding: var(--space-2) 0.7rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
   color: inherit;
   font: inherit;
 }
@@ -56,18 +138,21 @@ kbd {
   display: inline-block;
   min-width: 1.8em;
   padding: 0.1em 0.45em;
-  border: 1px solid #4a566b;
+  border: 1px solid var(--color-border-strong);
   border-bottom-width: 3px;
-  border-radius: 5px;
-  background: #1f2733;
-  font-family: ui-monospace, Consolas, monospace;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  font-family: var(--font-mono);
   text-align: center;
 }
 
-/* Menú inicial */
+/* ==========================================================================
+   Menú inicial
+   ========================================================================== */
+
 .menu {
   width: min(34rem, 92vw);
-  padding: 1.5rem 0;
+  padding: var(--space-6) 0;
   line-height: 1.5;
 }
 
@@ -77,47 +162,53 @@ kbd {
 
 .menu-controls {
   display: grid;
-  gap: 0.5rem;
+  gap: var(--space-2);
   padding: 0;
   list-style: none;
 }
 
 .menu form {
   display: grid;
-  gap: 0.5rem;
-  margin: 1.5rem 0;
+  gap: var(--space-2);
+  margin: var(--space-6) 0;
 }
 
 .menu-hint,
 .menu-note {
   margin: 0;
-  color: #98a1b3;
-  font-size: 0.9rem;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
 }
 
 .menu-error {
   min-height: 1.4em;
   margin: 0;
-  color: #f08a8a;
+  color: var(--color-danger);
 }
 
 .menu button.primary {
   justify-self: start;
-  font-size: 1.05rem;
+  font-size: var(--text-md);
 }
 
-/* Pantalla de juego */
+/* ==========================================================================
+   Pantalla de juego
+   ========================================================================== */
+
 .game {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 1rem;
+  gap: var(--space-4);
 }
 
-/* Pantalla de resultados */
+/* ==========================================================================
+   Pantalla de resultados
+   ========================================================================== */
+
 .results {
   width: min(34rem, 92vw);
-  padding: 1.5rem 0;
+  padding: var(--space-6) 0;
   line-height: 1.5;
 }
 
@@ -126,7 +217,7 @@ kbd {
 }
 
 .results-total {
-  font-size: 1.2rem;
+  font-size: var(--text-lg);
 }
 
 .results-table {
@@ -137,38 +228,41 @@ kbd {
 
 .results-table th,
 .results-table td {
-  padding: 0.55rem 0.75rem;
-  border-bottom: 1px solid #323a49;
+  padding: 0.55rem var(--space-3);
+  border-bottom: 1px solid var(--color-border);
   text-align: right;
 }
 
 .results-table th:first-child {
   text-align: left;
   font-weight: normal;
-  color: #98a1b3;
+  color: var(--color-text-muted);
 }
 
 .results-seed {
-  color: #98a1b3;
+  color: var(--color-text-muted);
 }
 
 .results-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
-  margin-top: 1.5rem;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
 }
 
-/* Página de prueba de teclado (solo desarrollo) */
+/* ==========================================================================
+   Página de prueba de teclado (solo desarrollo)
+   ========================================================================== */
+
 .kt {
   width: min(32rem, 92vw);
-  padding: 1rem;
+  padding: var(--space-4);
 }
 
 .kt-pressed {
   min-height: 1.5em;
-  font-family: ui-monospace, Consolas, monospace;
-  font-size: 1.1rem;
+  font-family: var(--font-mono);
+  font-size: var(--text-md);
 }
 
 .kt-combos {
@@ -179,22 +273,22 @@ kbd {
 }
 
 .kt-combos li {
-  padding: 0.5rem 0.75rem;
-  border: 1px solid #555;
-  border-radius: 6px;
-  font-family: ui-monospace, Consolas, monospace;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
 }
 
 .kt-combos li.active {
-  border-color: #6cf;
+  border-color: var(--color-accent-border);
 }
 
 .kt-combos li.ok {
-  border-color: #4c8;
-  background: rgba(68, 204, 136, 0.15);
+  border-color: var(--color-success);
+  background: color-mix(in srgb, var(--color-success) 15%, transparent);
 }
 
 .kt-combos li.ok::after {
   content: ' ✓';
-  color: #4c8;
+  color: var(--color-success);
 }
