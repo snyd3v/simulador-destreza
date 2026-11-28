@@ -1,6 +1,29 @@
 import { formatPercent, formatTime } from '../format.ts'
 import { MAX_SEED, parseSeed, randomSeed } from '../game/rng.ts'
 import type { ExerciseResult } from '../types.ts'
+import { toggleTheme } from './theme.ts'
+
+const ICON_ATTRIBUTES =
+  'class="icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" ' +
+  'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"'
+
+const SUN_ICON = `<svg ${ICON_ATTRIBUTES} data-icon="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>`
+const MOON_ICON = `<svg ${ICON_ATTRIBUTES} data-icon="moon"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`
+
+// Botón de la esquina para cambiar entre tema claro y oscuro. Muestra el sol en el tema oscuro y
+// la luna en el claro (el que se activará al pulsar); el icono lo elige el CSS según `data-theme`.
+function createThemeToggle(): HTMLButtonElement {
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.className = 'theme-toggle'
+  button.title = 'Cambiar tema'
+  button.setAttribute('aria-label', 'Cambiar entre tema claro y oscuro')
+  button.innerHTML = SUN_ICON + MOON_ICON
+  button.addEventListener('click', () => {
+    toggleTheme()
+  })
+  return button
+}
 
 // Menú inicial: instrucciones, semilla opcional y botón de comenzar.
 // Llama a `onStart` con la semilla escrita, o con una aleatoria si el campo está vacío.
@@ -33,6 +56,7 @@ export function showMenu(container: HTMLElement, onStart: (seed: number) => void
       </p>
     </main>
   `
+  container.append(createThemeToggle())
 
   const form = container.querySelector<HTMLFormElement>('#menu-form')
   const input = container.querySelector<HTMLInputElement>('#menu-seed')
@@ -97,6 +121,7 @@ export function showResults(container: HTMLElement, result: ExerciseResult, acti
       </div>
     </main>
   `
+  container.append(createThemeToggle())
 
   const bind = (id: string, handler: () => void): void => {
     const button = container.querySelector<HTMLButtonElement>(id)

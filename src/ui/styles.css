@@ -147,6 +147,32 @@ kbd {
 }
 
 /* ==========================================================================
+   Botón de tema (menú y resultados)
+   ========================================================================== */
+
+.theme-toggle {
+  position: fixed;
+  top: var(--space-4);
+  right: var(--space-4);
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  border-radius: 50%;
+}
+
+/* Tema oscuro (por defecto): se ofrece el sol. Tema claro: se ofrece la luna. */
+.theme-toggle [data-icon='moon'],
+:root[data-theme='light'] .theme-toggle [data-icon='sun'] {
+  display: none;
+}
+
+:root[data-theme='light'] .theme-toggle [data-icon='moon'] {
+  display: block;
+}
+
+/* ==========================================================================
    Menú inicial
    ========================================================================== */
 
