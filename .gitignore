@@ -25,3 +25,6 @@ dist-ssr
 
 #  Directories for documentation local
 docs
+
+# Claude reglas personales
+CLAUDE.md

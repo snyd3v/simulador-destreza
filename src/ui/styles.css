@@ -19,3 +19,43 @@ body {
   place-items: center;
   min-height: 100vh;
 }
+
+/* Página de prueba de teclado (solo desarrollo) */
+.kt {
+  width: min(32rem, 92vw);
+  padding: 1rem;
+}
+
+.kt-pressed {
+  min-height: 1.5em;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 1.1rem;
+}
+
+.kt-combos {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0;
+  list-style: none;
+}
+
+.kt-combos li {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #555;
+  border-radius: 6px;
+  font-family: ui-monospace, Consolas, monospace;
+}
+
+.kt-combos li.active {
+  border-color: #6cf;
+}
+
+.kt-combos li.ok {
+  border-color: #4c8;
+  background: rgba(68, 204, 136, 0.15);
+}
+
+.kt-combos li.ok::after {
+  content: ' ✓';
+  color: #4c8;
+}
