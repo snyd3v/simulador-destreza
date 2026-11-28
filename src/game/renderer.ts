@@ -11,6 +11,7 @@ const COLORS = {
   line: '#e6e8ee',
   text: '#c9ced9',
   ballOutline: '#ffffff',
+  ballOutside: '#ff4d4d',
 } as const
 
 const BALL_COLORS: Readonly<Record<Hand, string>> = {
@@ -234,7 +235,7 @@ export function drawGame(ctx: CanvasRenderingContext2D, state: SimulationState):
     ctx.arc(toScreenX(ball.x), ballScreenY, config.ballRadius, 0, Math.PI * 2)
     ctx.fillStyle = BALL_COLORS[hand]
     ctx.fill()
-    ctx.strokeStyle = COLORS.ballOutline
+    ctx.strokeStyle = ball.outside ? COLORS.ballOutside : COLORS.ballOutline
     ctx.lineWidth = 2
     ctx.stroke()
 

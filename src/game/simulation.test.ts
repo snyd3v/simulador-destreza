@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_CONFIG } from './config.ts'
 import { generatePaths } from './path.ts'
-import { createSimulation, stepSimulation } from './simulation.ts'
-import type { Direction, Hand } from '../types.ts'
+import { createSimulation, getHandResult, stepSimulation } from './simulation.ts'
+import type { Direction, Hand, PathData } from '../types.ts'
 
 const IDLE: Record<Hand, Direction> = { left: 0, right: 0 }
 const config = DEFAULT_CONFIG
@@ -142,5 +142,131 @@ describe('stepSimulation: meta', () => {
     run(at144, goalTime + 1, 1 / 144)
     expect(at60.balls.left.elapsed).toBeCloseTo(goalTime, 6)
     expect(at144.balls.left.elapsed).toBeCloseTo(goalTime, 6)
+  })
+})
+
+// Camino recto en x = 150 y ancho 90: con radio 10 la bolita sale cuando |x − 150| > 35.
+// A 200 px/s y dt = 0.01 la bolita avanza 2 px por paso, así que nunca cae justo en el borde.
+const straight = (hand: Hand, length = config.courseLength): PathData => ({
+  hand,
+  seed: 0,
+  points: [],
+  width: config.pathWidth,
+  length,
+  centroX: () => 150,
+})
+
+const newStraight = (length?: number) =>
+  createSimulation({ left: straight('left', length), right: straight('right', length) }, config)
+
+// Da `count` pasos de 0.01 s con una dirección para la mano izquierda.
+function stepLeft(state: ReturnType<typeof newStraight>, direction: Direction, count: number): void {
+  for (let i = 0; i < count; i++) stepSimulation(state, { left: direction, right: 0 }, 0.01)
+}
+
+describe('detección de errores', () => {
+  it('no hay errores mientras la bolita sigue dentro del camino', () => {
+    const state = newStraight()
+    stepLeft(state, 1, 17) // dx = 34: dentro
+    expect(state.balls.left.outside).toBe(false)
+    expect(state.balls.left.errors).toBe(0)
+    expect(state.balls.left.timeOutside).toBe(0)
+  })
+
+  it('cuenta un error al salir del camino', () => {
+    const state = newStraight()
+    stepLeft(state, 1, 18) // dx = 36: fuera
+    expect(state.balls.left.outside).toBe(true)
+    expect(state.balls.left.errors).toBe(1)
+  })
+
+  it('un tramo continuo fuera del camino cuenta como un solo error', () => {
+    const state = newStraight()
+    stepLeft(state, 1, 100)
+    expect(state.balls.left.errors).toBe(1)
+  })
+
+  it('también cuenta salidas por el lado izquierdo', () => {
+    const state = newStraight()
+    stepLeft(state, -1, 18)
+    expect(state.balls.left.errors).toBe(1)
+  })
+
+  it('rozar el borde no repite el error hasta volver dentro con margen', () => {
+    const state = newStraight()
+    stepLeft(state, 1, 18) // dx = 36: fuera, error 1
+    stepLeft(state, -1, 1) // dx = 34: dentro, pero a menos de 2 px del borde
+    expect(state.balls.left.outside).toBe(false)
+    stepLeft(state, 1, 1) // dx = 36: fuera otra vez, sin error nuevo
+    expect(state.balls.left.errors).toBe(1)
+  })
+
+  it('cuenta otro error tras volver dentro con el margen de reentrada', () => {
+    const state = newStraight()
+    stepLeft(state, 1, 18) // error 1
+    stepLeft(state, -1, 3) // dx = 30: dentro con más de 2 px de margen
+    stepLeft(state, 1, 3) // dx = 36: fuera de nuevo
+    expect(state.balls.left.errors).toBe(2)
+  })
+
+  it('cada mano cuenta sus propios errores', () => {
+    const state = newStraight()
+    stepLeft(state, 1, 30)
+    expect(state.balls.left.errors).toBe(1)
+    expect(state.balls.right.errors).toBe(0)
+  })
+
+  it('el tiempo fuera solo suma mientras la bolita sobresale', () => {
+    const state = newStraight()
+    stepLeft(state, 1, 18) // fuera solo en el último paso
+    expect(state.balls.left.timeOutside).toBeCloseTo(0.01, 9)
+    stepLeft(state, -1, 3) // dentro otra vez
+    expect(state.balls.left.timeOutside).toBeCloseTo(0.01, 9)
+  })
+
+  it('al llegar a la meta se congelan los errores y el tiempo fuera', () => {
+    // La meta izquierda está a 1 s y la derecha a 50 s: la izquierda termina primero.
+    const state = createSimulation({ left: straight('left', 120), right: straight('right') }, config)
+    stepLeft(state, 1, 120) // empuja hacia fuera hasta llegar
+    expect(state.balls.left.finished).toBe(true)
+    expect(state.finished).toBe(false)
+    const { errors, timeOutside } = state.balls.left
+    expect(errors).toBe(1)
+
+    stepLeft(state, -1, 100) // la izquierda ya terminó: nada cambia, aunque vuelva dentro
+    expect(state.balls.left.errors).toBe(errors)
+    expect(state.balls.left.timeOutside).toBe(timeOutside)
+  })
+
+  it('salir del camino no detiene ni reinicia la simulación', () => {
+    const state = newStraight()
+    stepLeft(state, 1, 100)
+    expect(state.balls.left.y).toBeCloseTo(config.verticalSpeed * 1, 6)
+    expect(state.elapsed).toBeCloseTo(1, 6)
+    expect(state.finished).toBe(false)
+  })
+})
+
+describe('getHandResult', () => {
+  it('devuelve 100 % dentro si todavía no ha pasado tiempo', () => {
+    const result = getHandResult(newStraight(), 'left')
+    expect(result).toEqual({ hand: 'left', timeSeconds: 0, errors: 0, percentInside: 100 })
+  })
+
+  it('calcula el porcentaje de tiempo dentro del camino', () => {
+    const state = newStraight()
+    stepLeft(state, 0, 100) // 1 s quieta, dentro
+    stepLeft(state, 1, 100) // 1 s empujando: fuera desde el paso 18 (83 pasos fuera)
+    const result = getHandResult(state, 'left')
+    expect(result.hand).toBe('left')
+    expect(result.errors).toBe(1)
+    expect(result.timeSeconds).toBeCloseTo(2, 6)
+    expect(result.percentInside).toBeCloseTo((1 - 0.83 / 2) * 100, 4)
+  })
+
+  it('una mano sin errores tiene 100 % dentro', () => {
+    const state = newStraight()
+    stepLeft(state, 0, 50)
+    expect(getHandResult(state, 'right').percentInside).toBe(100)
   })
 })

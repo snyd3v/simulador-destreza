@@ -1,4 +1,4 @@
-import type { Direction, GameConfig, Hand, PathData } from '../types.ts'
+import type { Direction, GameConfig, Hand, HandResult, PathData } from '../types.ts'
 import { DEFAULT_CONFIG } from './config.ts'
 
 export const HANDS: readonly Hand[] = ['left', 'right']
@@ -10,6 +10,10 @@ export interface BallState {
   y: number
   elapsed: number
   finished: boolean
+  outside: boolean
+  errors: number
+  timeOutside: number
+  errorLatched: boolean
 }
 
 export interface SimulationState {
@@ -31,6 +35,10 @@ export function createSimulation(
     y: 0,
     elapsed: 0,
     finished: false,
+    outside: false,
+    errors: 0,
+    timeOutside: 0,
+    errorLatched: false,
   })
   return { config, paths, balls: { left: ball('left'), right: ball('right') }, elapsed: 0, finished: false }
 }
@@ -67,8 +75,43 @@ export function stepSimulation(
     }
     ball.x = Math.min(maxX, Math.max(minX, ball.x + directions[hand] * config.horizontalSpeed * effective))
     ball.elapsed += effective
+
+    updateErrors(ball, state.paths[hand], config, effective)
   }
 
   state.elapsed = Math.max(state.balls.left.elapsed, state.balls.right.elapsed)
   state.finished = state.balls.left.finished && state.balls.right.finished
+}
+
+// Una bolita está fuera cuando |x − centroX(y)| + radio > ancho / 2.
+//
+// El error se cuenta solo en la transición dentro → fuera. Para poder contar otro, la bolita debe
+// volver dentro con `reentryMargin` de holgura; así rozar el borde no suma errores repetidos. El
+// tiempo fuera es geométrico: cuenta mientras la bolita sobresale, haya error nuevo o no.
+function updateErrors(ball: BallState, path: PathData, config: GameConfig, dt: number): void {
+  const reach = Math.abs(ball.x - path.centroX(ball.y)) + config.ballRadius
+  const half = path.width / 2
+
+  ball.outside = reach > half
+  if (ball.outside) {
+    ball.timeOutside += dt
+    if (!ball.errorLatched) {
+      ball.errors += 1
+      ball.errorLatched = true
+    }
+  } else if (reach <= half - config.reentryMargin) {
+    ball.errorLatched = false
+  }
+}
+
+// Resultado de una mano. El porcentaje es 100 si todavía no ha transcurrido tiempo.
+export function getHandResult(state: SimulationState, hand: Hand): HandResult {
+  const ball = state.balls[hand]
+  const percentInside = ball.elapsed > 0 ? (1 - ball.timeOutside / ball.elapsed) * 100 : 100
+  return {
+    hand,
+    timeSeconds: ball.elapsed,
+    errors: ball.errors,
+    percentInside: Math.min(100, Math.max(0, percentInside)),
+  }
 }
