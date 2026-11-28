@@ -25,3 +25,13 @@ export function seedForHand(seed: number, hand: Hand): number {
 export function randomSeed(): number {
   return Math.floor(Math.random() * 4294967296)
 }
+
+export const MAX_SEED = 4294967295
+
+// Interpreta el texto de una semilla: solo dígitos y dentro de 32 bits. Devuelve null si no es válida.
+export function parseSeed(text: string): number | null {
+  const trimmed = text.trim()
+  if (!/^\d+$/.test(trimmed)) return null
+  const seed = Number(trimmed)
+  return seed <= MAX_SEED ? seed : null
+}

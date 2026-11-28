@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { mulberry32, randomSeed, seedForHand } from './rng.ts'
+import { mulberry32, parseSeed, randomSeed, seedForHand } from './rng.ts'
 
 const take = (seed: number, count: number): number[] => {
   const rng = mulberry32(seed)
@@ -48,6 +48,24 @@ describe('randomSeed', () => {
       expect(Number.isInteger(seed)).toBe(true)
       expect(seed).toBeGreaterThanOrEqual(0)
       expect(seed).toBeLessThanOrEqual(4294967295)
+    }
+  })
+})
+
+describe('parseSeed', () => {
+  it('acepta enteros sin signo de hasta 32 bits', () => {
+    expect(parseSeed('0')).toBe(0)
+    expect(parseSeed('12345')).toBe(12345)
+    expect(parseSeed('4294967295')).toBe(4294967295)
+  })
+
+  it('ignora los espacios alrededor', () => {
+    expect(parseSeed('  42 ')).toBe(42)
+  })
+
+  it('rechaza lo que no es un entero válido', () => {
+    for (const text of ['', '   ', 'abc', '-1', '1.5', '1e3', '12a', '4294967296']) {
+      expect(parseSeed(text)).toBeNull()
     }
   })
 })

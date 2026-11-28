@@ -3,52 +3,74 @@ import { DEFAULT_CONFIG } from './game/config.ts'
 import { createInput } from './game/input.ts'
 import { generatePaths } from './game/path.ts'
 import { drawGame, gameSize, setupCanvas } from './game/renderer.ts'
-import { randomSeed } from './game/rng.ts'
 import { createSimulation, stepSimulation } from './game/simulation.ts'
+import { showMenu } from './ui/screens.ts'
 
-// Juego directo, sin menú ni cuenta regresiva (llegan en las iteraciones 12 y 13).
-// Para repetir un recorrido: añadir `?seed=123` a la dirección.
-
-const MAX_SEED = 4294967295
-
-function readSeed(): number {
-  const value = new URLSearchParams(window.location.search).get('seed')
-  const seed = value === null || value.trim() === '' ? Number.NaN : Number(value)
-  return Number.isInteger(seed) && seed >= 0 && seed <= MAX_SEED ? seed : randomSeed()
-}
+// Flujo de pantallas: menú → juego. La cuenta regresiva, la pausa y los resultados
+// llegan en las iteraciones 13, 14 y 15.
 
 const app = document.querySelector<HTMLDivElement>('#app')
 if (!app) throw new Error('No se encontró el contenedor #app')
+const root: HTMLDivElement = app
 
-app.innerHTML = `<canvas id="game"></canvas>`
-const canvas = document.querySelector<HTMLCanvasElement>('#game')
-if (!canvas) throw new Error('No se encontró el canvas')
+// Libera lo que haya dejado la partida en curso (bucle y teclado).
+let stopGame: (() => void) | null = null
 
-const config = DEFAULT_CONFIG
-const seed = readSeed()
-const ctx = setupCanvas(canvas, gameSize(config))
-const state = createSimulation(generatePaths(seed, config), config)
-const input = createInput()
-input.setCapturing(true)
-console.info(`Semilla: ${seed}`)
-
-let last = performance.now()
-
-function frame(now: number): void {
-  stepSimulation(
-    state,
-    { left: input.direction('left'), right: input.direction('right') },
-    (now - last) / 1000,
-  )
-  last = now
-  drawGame(ctx, state)
-
-  if (state.finished) {
-    input.setCapturing(false)
-    console.info(`Terminado en ${state.elapsed.toFixed(2)} s`)
-    return
-  }
-  requestAnimationFrame(frame)
+function goToMenu(): void {
+  stopGame?.()
+  stopGame = null
+  showMenu(root, startGame)
 }
 
-requestAnimationFrame(frame)
+function startGame(seed: number): void {
+  stopGame?.()
+
+  root.innerHTML = `
+    <div class="game">
+      <canvas id="game"></canvas>
+      <div class="game-actions" id="game-actions" hidden>
+        <span>Semilla ${seed}</span>
+        <button type="button" id="back-to-menu">Volver al menú</button>
+      </div>
+    </div>
+  `
+  const canvas = root.querySelector<HTMLCanvasElement>('#game')
+  const actions = root.querySelector<HTMLElement>('#game-actions')
+  const back = root.querySelector<HTMLButtonElement>('#back-to-menu')
+  if (!canvas || !actions || !back) throw new Error('Faltan elementos de la pantalla de juego')
+
+  const config = DEFAULT_CONFIG
+  const ctx = setupCanvas(canvas, gameSize(config))
+  const state = createSimulation(generatePaths(seed, config), config)
+  const input = createInput()
+  input.setCapturing(true)
+
+  let last = performance.now()
+  let frameId = 0
+
+  function frame(now: number): void {
+    stepSimulation(
+      state,
+      { left: input.direction('left'), right: input.direction('right') },
+      (now - last) / 1000,
+    )
+    last = now
+    drawGame(ctx, state)
+
+    if (state.finished) {
+      input.setCapturing(false)
+      actions!.hidden = false
+      return
+    }
+    frameId = requestAnimationFrame(frame)
+  }
+  frameId = requestAnimationFrame(frame)
+
+  back.addEventListener('click', goToMenu)
+  stopGame = () => {
+    cancelAnimationFrame(frameId)
+    input.destroy()
+  }
+}
+
+goToMenu()

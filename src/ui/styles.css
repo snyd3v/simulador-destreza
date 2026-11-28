@@ -20,37 +20,108 @@ body {
   min-height: 100vh;
 }
 
-/* Vista temporal de validación de caminos */
-#app:has(.overview) {
-  display: block;
+button {
+  padding: 0.55rem 1.1rem;
+  border: 1px solid #3d4a60;
+  border-radius: 8px;
+  background: #1f2733;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
 }
 
-.overview {
+button:hover {
+  background: #28323f;
+}
+
+button.primary {
+  border-color: #4f8fd8;
+  background: #2f5f9a;
+}
+
+button.primary:hover {
+  background: #3a70b3;
+}
+
+input[type='text'] {
+  padding: 0.5rem 0.7rem;
+  border: 1px solid #3d4a60;
+  border-radius: 8px;
+  background: #12151b;
+  color: inherit;
+  font: inherit;
+}
+
+kbd {
+  display: inline-block;
+  min-width: 1.8em;
+  padding: 0.1em 0.45em;
+  border: 1px solid #4a566b;
+  border-bottom-width: 3px;
+  border-radius: 5px;
+  background: #1f2733;
+  font-family: ui-monospace, Consolas, monospace;
+  text-align: center;
+}
+
+/* Menú inicial */
+.menu {
+  width: min(34rem, 92vw);
+  padding: 1.5rem 0;
+  line-height: 1.5;
+}
+
+.menu h1 {
+  margin-top: 0;
+}
+
+.menu-controls {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.menu form {
+  display: grid;
+  gap: 0.5rem;
+  margin: 1.5rem 0;
+}
+
+.menu-hint,
+.menu-note {
+  margin: 0;
+  color: #98a1b3;
+  font-size: 0.9rem;
+}
+
+.menu-error {
+  min-height: 1.4em;
+  margin: 0;
+  color: #f08a8a;
+}
+
+.menu button.primary {
+  justify-self: start;
+  font-size: 1.05rem;
+}
+
+/* Pantalla de juego */
+.game {
   display: flex;
   flex-direction: column;
   align-items: center;
+  gap: 1rem;
 }
 
-.overview-bar {
-  position: sticky;
-  top: 0;
-  z-index: 1;
+.game-actions {
   display: flex;
-  gap: 0.75rem;
+  gap: 1rem;
   align-items: center;
-  align-self: stretch;
-  justify-content: center;
-  padding: 0.6rem 1rem;
-  background: #0d0f14;
-  border-bottom: 1px solid #323a49;
 }
 
-.overview-bar input {
-  width: 11ch;
-}
-
-#message {
-  color: #f08a8a;
+.game-actions[hidden] {
+  display: none;
 }
 
 /* Página de prueba de teclado (solo desarrollo) */
