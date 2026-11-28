@@ -56,13 +56,31 @@ describe('createInput', () => {
     expect(input.direction('right')).toBe(1)
   })
 
-  it('si una mano pulsa las dos teclas, se anulan', () => {
+  it('si una mano pulsa las dos teclas, gana la última pulsada', () => {
     const { input, press, release } = setup()
     press('KeyA')
     press('KeyD')
-    expect(input.direction('left')).toBe(0)
+    expect(input.direction('left')).toBe(1)
     release('KeyD')
     expect(input.direction('left')).toBe(-1)
+  })
+
+  it('al volver a pulsar una tecla ya soltada, esa pasa a ganar', () => {
+    const { input, press, release } = setup()
+    press('ArrowLeft')
+    press('ArrowRight')
+    expect(input.direction('right')).toBe(1)
+    release('ArrowLeft')
+    press('ArrowLeft')
+    expect(input.direction('right')).toBe(-1)
+  })
+
+  it('la repetición del sistema de la tecla ganadora no cambia el resultado', () => {
+    const { input, press } = setup()
+    press('KeyA')
+    press('KeyD')
+    press('KeyA') // repetición de A mientras se mantiene pulsada: no es una pulsación nueva
+    expect(input.direction('left')).toBe(1)
   })
 
   it('ignora la tecla que repite el sistema mientras se mantiene pulsada', () => {

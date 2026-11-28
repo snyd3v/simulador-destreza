@@ -57,12 +57,16 @@ export function createInput(target: EventTarget = window): Input {
   target.addEventListener('blur', () => pressed.clear(), { signal })
 
   return {
+    // Si una mano tiene las dos teclas pulsadas gana la última que se pulsó. El Set conserva el
+    // orden de inserción y la repetición del sistema no reordena, así que basta recorrerlo.
     direction(hand) {
       const keys = HAND_KEYS[hand]
-      const negative = pressed.has(keys.negative)
-      const positive = pressed.has(keys.positive)
-      if (negative === positive) return 0
-      return positive ? 1 : -1
+      let direction: Direction = 0
+      for (const code of pressed) {
+        if (code === keys.negative) direction = -1
+        else if (code === keys.positive) direction = 1
+      }
+      return direction
     },
     setCapturing(value) {
       capturing = value
