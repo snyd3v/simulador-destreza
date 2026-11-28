@@ -10,6 +10,9 @@
 // Mano que controla una bolita: izquierda (`A`/`D`) o derecha (`←`/`→`).
 export type Hand = 'left' | 'right'
 
+// Dirección horizontal pedida por una mano: -1 izquierda, 0 quieta, 1 derecha.
+export type Direction = -1 | 0 | 1
+
 // Punto de control de un camino.
 export interface PathPoint {
   readonly x: number
