@@ -52,3 +52,11 @@ export interface HandResult {
   readonly errors: number
   readonly percentInside: number
 }
+
+// Resultado completo del ejercicio, listo para la pantalla de resultados.
+export interface ExerciseResult {
+  readonly seed: number
+  readonly timeSeconds: number
+  readonly totalErrors: number
+  readonly hands: Readonly<Record<Hand, HandResult>>
+}

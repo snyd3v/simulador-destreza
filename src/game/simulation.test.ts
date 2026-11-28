@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_CONFIG } from './config.ts'
 import { generatePaths } from './path.ts'
-import { createSimulation, getHandResult, stepSimulation } from './simulation.ts'
+import { createSimulation, getExerciseResult, getHandResult, stepSimulation } from './simulation.ts'
 import type { Direction, Hand, PathData } from '../types.ts'
 
 const IDLE: Record<Hand, Direction> = { left: 0, right: 0 }
@@ -268,5 +268,29 @@ describe('getHandResult', () => {
     const state = newStraight()
     stepLeft(state, 0, 50)
     expect(getHandResult(state, 'right').percentInside).toBe(100)
+  })
+})
+
+describe('getExerciseResult', () => {
+  it('reúne semilla, tiempo total, errores y resultado de cada mano', () => {
+    const state = newStraight(120) // la meta está a 1 s
+    stepLeft(state, 1, 120) // la izquierda se sale y termina; la derecha va quieta, dentro
+    expect(state.finished).toBe(true)
+
+    const result = getExerciseResult(state, 777)
+    expect(result.seed).toBe(777)
+    expect(result.timeSeconds).toBeCloseTo(1, 6)
+    expect(result.totalErrors).toBe(1)
+    expect(result.hands.left.errors).toBe(1)
+    expect(result.hands.left.percentInside).toBeLessThan(100)
+    expect(result.hands.right.errors).toBe(0)
+    expect(result.hands.right.percentInside).toBe(100)
+    expect(result.hands.right.timeSeconds).toBeCloseTo(1, 6)
+  })
+
+  it('suma los errores de las dos manos', () => {
+    const state = newStraight(240)
+    for (let i = 0; i < 240; i++) stepSimulation(state, { left: 1, right: -1 }, 0.01)
+    expect(getExerciseResult(state, 1).totalErrors).toBe(2)
   })
 })

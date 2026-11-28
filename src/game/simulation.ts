@@ -1,4 +1,4 @@
-import type { Direction, GameConfig, Hand, HandResult, PathData } from '../types.ts'
+import type { Direction, ExerciseResult, GameConfig, Hand, HandResult, PathData } from '../types.ts'
 import { DEFAULT_CONFIG } from './config.ts'
 
 export const HANDS: readonly Hand[] = ['left', 'right']
@@ -113,5 +113,17 @@ export function getHandResult(state: SimulationState, hand: Hand): HandResult {
     timeSeconds: ball.elapsed,
     errors: ball.errors,
     percentInside: Math.min(100, Math.max(0, percentInside)),
+  }
+}
+
+// Resultado del ejercicio. `seed` es la semilla base con la que se generaron los recorridos.
+export function getExerciseResult(state: SimulationState, seed: number): ExerciseResult {
+  const left = getHandResult(state, 'left')
+  const right = getHandResult(state, 'right')
+  return {
+    seed,
+    timeSeconds: state.elapsed,
+    totalErrors: left.errors + right.errors,
+    hands: { left, right },
   }
 }

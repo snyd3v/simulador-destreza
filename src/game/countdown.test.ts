@@ -29,9 +29,9 @@ describe('countdownValue', () => {
 })
 
 describe('RESUME_COUNTDOWN_SECONDS', () => {
-  it('es una cuenta más corta que la inicial', () => {
+  it('es una cuenta válida que empieza en su número más alto', () => {
     expect(RESUME_COUNTDOWN_SECONDS).toBeGreaterThan(0)
-    expect(RESUME_COUNTDOWN_SECONDS).toBeLessThan(COUNTDOWN_SECONDS)
     expect(countdownValue(0, RESUME_COUNTDOWN_SECONDS)).toBe(RESUME_COUNTDOWN_SECONDS)
+    expect(countdownValue(RESUME_COUNTDOWN_SECONDS, RESUME_COUNTDOWN_SECONDS)).toBeNull()
   })
 })

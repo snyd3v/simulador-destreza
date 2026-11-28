@@ -114,14 +114,49 @@ kbd {
   gap: 1rem;
 }
 
-.game-actions {
-  display: flex;
-  gap: 1rem;
-  align-items: center;
+/* Pantalla de resultados */
+.results {
+  width: min(34rem, 92vw);
+  padding: 1.5rem 0;
+  line-height: 1.5;
 }
 
-.game-actions[hidden] {
-  display: none;
+.results h1 {
+  margin-top: 0;
+}
+
+.results-total {
+  font-size: 1.2rem;
+}
+
+.results-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.results-table th,
+.results-table td {
+  padding: 0.55rem 0.75rem;
+  border-bottom: 1px solid #323a49;
+  text-align: right;
+}
+
+.results-table th:first-child {
+  text-align: left;
+  font-weight: normal;
+  color: #98a1b3;
+}
+
+.results-seed {
+  color: #98a1b3;
+}
+
+.results-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
 }
 
 /* Página de prueba de teclado (solo desarrollo) */

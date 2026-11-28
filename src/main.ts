@@ -4,12 +4,16 @@ import { COUNTDOWN_SECONDS, RESUME_COUNTDOWN_SECONDS, countdownValue } from './g
 import { createInput } from './game/input.ts'
 import { generatePaths } from './game/path.ts'
 import { drawCountdown, drawGame, drawPause, gameSize, setupCanvas } from './game/renderer.ts'
-import { createSimulation, stepSimulation } from './game/simulation.ts'
-import { showMenu } from './ui/screens.ts'
+import { randomSeed } from './game/rng.ts'
+import { createSimulation, getExerciseResult, stepSimulation } from './game/simulation.ts'
+import { showMenu, showResults } from './ui/screens.ts'
 
 const app = document.querySelector<HTMLDivElement>('#app')
 if (!app) throw new Error('No se encontró el contenedor #app')
 const root: HTMLDivElement = app
+
+// Pausa entre llegar a la meta y mostrar los resultados.
+const RESULTS_DELAY_MS = 1200
 
 // Libera lo que haya dejado la partida en curso (bucle y teclado).
 let stopGame: (() => void) | null = null
@@ -26,16 +30,10 @@ function startGame(seed: number): void {
   root.innerHTML = `
     <div class="game">
       <canvas id="game"></canvas>
-      <div class="game-actions" id="game-actions" hidden>
-        <span>Semilla ${seed}</span>
-        <button type="button" id="back-to-menu">Volver al menú</button>
-      </div>
     </div>
   `
   const canvas = root.querySelector<HTMLCanvasElement>('#game')
-  const actions = root.querySelector<HTMLElement>('#game-actions')
-  const back = root.querySelector<HTMLButtonElement>('#back-to-menu')
-  if (!canvas || !actions || !back) throw new Error('Faltan elementos de la pantalla de juego')
+  if (!canvas) throw new Error('Faltan elementos de la pantalla de juego')
 
   const config = DEFAULT_CONFIG
   const ctx = setupCanvas(canvas, gameSize(config))
@@ -51,6 +49,7 @@ function startGame(seed: number): void {
   let countdownStart: number | null = null
   let last = 0
   let frameId = 0
+  let resultsTimer = 0
   const lifetime = new AbortController()
 
   function startLoop(): void {
@@ -85,7 +84,8 @@ function startGame(seed: number): void {
     if (state.finished) {
       phase = 'finished'
       input.setCapturing(false)
-      actions!.hidden = false
+      // Se deja ver el último fotograma un instante antes de mostrar los resultados.
+      resultsTimer = window.setTimeout(showFinalResults, RESULTS_DELAY_MS)
       return
     }
     frameId = requestAnimationFrame(frame)
@@ -111,6 +111,16 @@ function startGame(seed: number): void {
     startLoop()
   }
 
+  function showFinalResults(): void {
+    stopGame?.()
+    stopGame = null
+    showResults(root, getExerciseResult(state, seed), {
+      onRepeatNew: () => startGame(randomSeed()),
+      onRepeatSame: () => startGame(seed),
+      onMenu: goToMenu,
+    })
+  }
+
   const { signal } = lifetime
   window.addEventListener('blur', pause, { signal })
   document.addEventListener('visibilitychange', () => document.hidden && pause(), { signal })
@@ -125,9 +135,9 @@ function startGame(seed: number): void {
 
   startLoop()
 
-  back.addEventListener('click', goToMenu)
   stopGame = () => {
     cancelAnimationFrame(frameId)
+    window.clearTimeout(resultsTimer)
     lifetime.abort()
     input.destroy()
   }
