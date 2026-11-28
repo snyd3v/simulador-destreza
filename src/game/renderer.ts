@@ -1,5 +1,6 @@
 import type { GameConfig, Hand, PathData } from '../types.ts'
-import { HANDS, type SimulationState } from './simulation.ts'
+import { formatPercent, formatTime } from '../format.ts'
+import { getHandResult, HANDS, type SimulationState } from './simulation.ts'
 
 const COLORS = {
   background: '#12151b',
@@ -27,6 +28,8 @@ const HAND_LABELS: Readonly<Record<Hand, string>> = {
 const PADDING = 24
 const AREA_GAP = 40
 const LABEL_SPACE = 28
+const TITLE_SPACE = 32
+const HUD_HEIGHT = 60
 const SAMPLE_STEP = 4
 
 // Alto de la zona visible de cada área en el juego, y posición de la bolita dentro de ella
@@ -51,7 +54,7 @@ export function overviewSize(config: GameConfig, scale: number): CanvasSize {
 export function gameSize(config: GameConfig): CanvasSize {
   return {
     width: PADDING * 2 + config.areaWidth * 2 + AREA_GAP,
-    height: PADDING * 2 + LABEL_SPACE + VIEW_HEIGHT,
+    height: PADDING * 2 + TITLE_SPACE + LABEL_SPACE + VIEW_HEIGHT + HUD_HEIGHT,
   }
 }
 
@@ -138,11 +141,49 @@ function drawMarker(
   ctx.fillText(label, left + 4, labelAbove ? screenY - 4 : screenY + 14)
 }
 
-function drawHandLabel(ctx: CanvasRenderingContext2D, text: string, left: number): void {
+function drawHandLabel(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  left: number,
+  baseline: number = PADDING + 14,
+): void {
   ctx.fillStyle = COLORS.text
   ctx.font = '14px system-ui, sans-serif'
+  ctx.textAlign = 'left'
   ctx.textBaseline = 'alphabetic'
-  ctx.fillText(text, left, PADDING + 14)
+  ctx.fillText(text, left, baseline)
+}
+
+const MONO_FONT = 'ui-monospace, Consolas, monospace'
+
+// Cronómetro total, centrado en la cabecera.
+function drawTotalTime(ctx: CanvasRenderingContext2D, state: SimulationState, width: number): void {
+  ctx.fillStyle = COLORS.text
+  ctx.font = `bold 20px ${MONO_FONT}`
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'alphabetic'
+  ctx.fillText(`Tiempo total ${formatTime(state.elapsed)}`, width / 2, PADDING + 20)
+  ctx.textAlign = 'left'
+}
+
+// Datos de una mano bajo su área: tiempo, errores y porcentaje de tiempo dentro del camino.
+function drawHandHud(
+  ctx: CanvasRenderingContext2D,
+  state: SimulationState,
+  hand: Hand,
+  left: number,
+  top: number,
+): void {
+  const result = getHandResult(state, hand)
+  const goal = state.balls[hand].finished ? '  ✓ meta' : ''
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'alphabetic'
+  ctx.font = `14px ${MONO_FONT}`
+  ctx.fillStyle = COLORS.text
+  ctx.fillText(`Tiempo   ${formatTime(result.timeSeconds)}${goal}`, left, top + 20)
+  ctx.fillText(`Dentro   ${formatPercent(result.percentInside)}`, left, top + 38)
+  ctx.fillStyle = result.errors > 0 ? COLORS.ballOutside : COLORS.text
+  ctx.fillText(`Errores  ${result.errors}`, left, top + 56)
 }
 
 // Dibuja los dos caminos completos, estáticos, con la salida abajo y la meta arriba.
@@ -199,8 +240,10 @@ export function drawGame(ctx: CanvasRenderingContext2D, state: SimulationState):
   ctx.fillStyle = COLORS.background
   ctx.fillRect(0, 0, size.width, size.height)
 
-  const areaTop = PADDING + LABEL_SPACE
+  const areaTop = PADDING + TITLE_SPACE + LABEL_SPACE
   const ballScreenY = areaTop + VIEW_HEIGHT * BALL_SCREEN_FRACTION
+
+  drawTotalTime(ctx, state, size.width)
 
   for (const hand of HANDS) {
     const path = state.paths[hand]
@@ -209,7 +252,8 @@ export function drawGame(ctx: CanvasRenderingContext2D, state: SimulationState):
     const toScreenX = (x: number): number => left + x
     const toScreenY = (y: number): number => ballScreenY - (y - ball.y)
 
-    drawHandLabel(ctx, HAND_LABELS[hand], left)
+    drawHandLabel(ctx, HAND_LABELS[hand], left, PADDING + TITLE_SPACE + 14)
+    drawHandHud(ctx, state, hand, left, areaTop + VIEW_HEIGHT)
 
     ctx.save()
     ctx.beginPath()
