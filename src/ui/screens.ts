@@ -29,26 +29,35 @@ function createThemeToggle(): HTMLButtonElement {
 // Llama a `onStart` con la semilla escrita, o con una aleatoria si el campo está vacío.
 export function showMenu(container: HTMLElement, onStart: (seed: number) => void): void {
   container.innerHTML = `
-    <main class="menu">
-      <h1>Simulador de destreza motriz</h1>
-      <p>
-        Controla dos bolitas a la vez y mantenlas dentro de su camino hasta llegar a la meta.
-        Si una se sale, se cuenta un error y el ejercicio continúa.
-      </p>
+    <main class="menu card">
+      <header class="card-header">
+        <p class="eyebrow">Práctica de coordinación bilateral</p>
+        <h1>Simulador de destreza motriz</h1>
+        <p class="lead">
+          Controla dos bolitas a la vez y mantenlas dentro de su camino hasta llegar a la meta.
+          Si una se sale, se cuenta un error y el ejercicio continúa.
+        </p>
+      </header>
 
-      <ul class="menu-controls">
-        <li><strong>Mano izquierda</strong> <kbd>A</kbd> <kbd>D</kbd></li>
-        <li><strong>Mano derecha</strong> <kbd>←</kbd> <kbd>→</kbd></li>
-      </ul>
+      <section class="hands" aria-label="Controles">
+        <div class="hand">
+          <span class="hand-head"><span class="hand-dot hand-dot--left" aria-hidden="true"></span>Mano izquierda</span>
+          <span class="keys"><kbd>A</kbd><kbd>D</kbd></span>
+        </div>
+        <div class="hand">
+          <span class="hand-head"><span class="hand-dot hand-dot--right" aria-hidden="true"></span>Mano derecha</span>
+          <span class="keys"><kbd>←</kbd><kbd>→</kbd></span>
+        </div>
+      </section>
 
-      <form id="menu-form" novalidate>
-        <label for="menu-seed">Semilla (opcional)</label>
-        <input id="menu-seed" type="text" inputmode="numeric" autocomplete="off" placeholder="Recorrido nuevo" />
-        <p class="menu-hint">
+      <form id="menu-form" class="menu-form" novalidate>
+        <label for="menu-seed">Semilla <span class="optional">(opcional)</span></label>
+        <input id="menu-seed" type="text" inputmode="numeric" autocomplete="off" placeholder="Recorrido nuevo" aria-describedby="menu-hint menu-error" />
+        <p id="menu-hint" class="menu-hint">
           Con la misma semilla se repiten los mismos recorridos, útil para comparar tiempos.
         </p>
         <p id="menu-error" class="menu-error" role="alert"></p>
-        <button type="submit" class="primary">Comenzar</button>
+        <button type="submit" class="primary large">Comenzar</button>
       </form>
 
       <p class="menu-note">
@@ -93,17 +102,33 @@ export interface ResultsActions {
 // Pantalla de resultados: tiempos, errores y % dentro del camino por mano, con la semilla usada.
 export function showResults(container: HTMLElement, result: ExerciseResult, actions: ResultsActions): void {
   const { left, right } = result.hands
+  const clean = result.totalErrors === 0
   container.innerHTML = `
-    <main class="results">
-      <h1>Resultados</h1>
-      <p class="results-total">
-        Tiempo total <strong>${formatTime(result.timeSeconds)}</strong>
-        · Errores <strong>${result.totalErrors}</strong>
-      </p>
+    <main class="results card">
+      <header class="card-header">
+        <p class="eyebrow">Ejercicio completado</p>
+        <h1>Resultados</h1>
+      </header>
+
+      <section class="stats" aria-label="Resumen">
+        <div class="stat">
+          <span class="stat-label">Tiempo total</span>
+          <span class="stat-value">${formatTime(result.timeSeconds)}</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Errores</span>
+          <span class="stat-value${clean ? ' is-clean' : ''}">${result.totalErrors}</span>
+        </div>
+      </section>
 
       <table class="results-table">
+        <caption class="sr-only">Resultados por mano</caption>
         <thead>
-          <tr><th></th><th>Mano izquierda</th><th>Mano derecha</th></tr>
+          <tr>
+            <th scope="col"><span class="sr-only">Medida</span></th>
+            <th scope="col"><span class="hand-dot hand-dot--left" aria-hidden="true"></span>Izquierda</th>
+            <th scope="col"><span class="hand-dot hand-dot--right" aria-hidden="true"></span>Derecha</th>
+          </tr>
         </thead>
         <tbody>
           <tr><th scope="row">Tiempo</th><td>${formatTime(left.timeSeconds)}</td><td>${formatTime(right.timeSeconds)}</td></tr>
@@ -112,10 +137,10 @@ export function showResults(container: HTMLElement, result: ExerciseResult, acti
         </tbody>
       </table>
 
-      <p class="results-seed">Semilla <strong>${result.seed}</strong></p>
+      <p class="results-seed">Semilla <span class="seed-value">${result.seed}</span></p>
 
       <div class="results-actions">
-        <button type="button" id="repeat-new" class="primary">Nuevos recorridos</button>
+        <button type="button" id="repeat-new" class="primary large">Nuevos recorridos</button>
         <button type="button" id="repeat-same">Misma semilla</button>
         <button type="button" id="back-to-menu">Volver al menú</button>
       </div>

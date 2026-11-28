@@ -8,6 +8,7 @@ import { drawCountdown, drawGame, drawPause, setupCanvas } from './game/renderer
 import { randomSeed } from './game/rng.ts'
 import { createSimulation, getExerciseResult, stepSimulation } from './game/simulation.ts'
 import { showMenu, showResults } from './ui/screens.ts'
+import { readPalette } from './ui/palette.ts'
 import { initTheme } from './ui/theme.ts'
 
 initTheme()
@@ -49,6 +50,9 @@ function startGame(seed: number): void {
   const input = createInput()
   input.setCapturing(true)
 
+  // Colores del tema. Si el tema cambia durante la partida (p. ej. el del sistema), se vuelven a leer.
+  let palette = readPalette()
+
   // Fases: la cuenta regresiva y la pausa congelan la simulación; solo 'playing' la avanza.
   type Phase = 'countdown' | 'playing' | 'paused' | 'finished'
   let phase: Phase = 'countdown'
@@ -70,8 +74,8 @@ function startGame(seed: number): void {
       countdownStart ??= now
       const value = countdownValue((now - countdownStart) / 1000, countdownTotal)
       if (value !== null) {
-        drawGame(ctx, state, layout)
-        drawCountdown(ctx, layout, value, countdownLabel)
+        drawGame(ctx, state, layout, palette)
+        drawCountdown(ctx, layout, palette, value, countdownLabel)
         frameId = requestAnimationFrame(frame)
         return
       }
@@ -87,7 +91,7 @@ function startGame(seed: number): void {
       (now - last) / 1000,
     )
     last = now
-    drawGame(ctx, state, layout)
+    drawGame(ctx, state, layout, palette)
 
     if (state.finished) {
       phase = 'finished'
@@ -105,8 +109,8 @@ function startGame(seed: number): void {
     cancelAnimationFrame(frameId)
     phase = 'paused'
     input.clear()
-    drawGame(ctx, state, layout)
-    drawPause(ctx, layout)
+    drawGame(ctx, state, layout, palette)
+    drawPause(ctx, layout, palette)
   }
 
   // Reanuda con una cuenta corta; el cronómetro sigue donde se quedó.
@@ -129,6 +133,18 @@ function startGame(seed: number): void {
     })
   }
 
+  // Con la partida en marcha o en cuenta regresiva el bucle ya redibuja cada fotograma.
+  const themeObserver = new MutationObserver(() => {
+    palette = readPalette()
+    if (phase === 'paused') {
+      drawGame(ctx, state, layout, palette)
+      drawPause(ctx, layout, palette)
+    } else if (phase === 'finished') {
+      drawGame(ctx, state, layout, palette)
+    }
+  })
+  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+
   const { signal } = lifetime
   window.addEventListener('blur', pause, { signal })
   document.addEventListener('visibilitychange', () => document.hidden && pause(), { signal })
@@ -147,6 +163,7 @@ function startGame(seed: number): void {
     cancelAnimationFrame(frameId)
     window.clearTimeout(resultsTimer)
     lifetime.abort()
+    themeObserver.disconnect()
     input.destroy()
   }
 }

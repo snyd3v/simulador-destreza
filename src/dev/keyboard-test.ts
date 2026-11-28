@@ -34,7 +34,7 @@ const app = document.querySelector<HTMLDivElement>('#app')
 if (!app) throw new Error('No se encontró el contenedor #app')
 
 app.innerHTML = `
-  <main class="kt">
+  <main class="kt card">
     <h1>Prueba de teclado</h1>
     <p>Mantén pulsadas las combinaciones de la lista. Si una no se marca, tu teclado la bloquea (ghosting).</p>
 
