@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { COUNTDOWN_SECONDS, countdownValue } from './countdown.ts'
+import { COUNTDOWN_SECONDS, RESUME_COUNTDOWN_SECONDS, countdownValue } from './countdown.ts'
 
 describe('countdownValue', () => {
   it('cuenta 3, 2, 1 con un segundo cada número', () => {
@@ -25,5 +25,13 @@ describe('countdownValue', () => {
     expect(countdownValue(0, 2)).toBe(2)
     expect(countdownValue(1, 2)).toBe(1)
     expect(countdownValue(2, 2)).toBeNull()
+  })
+})
+
+describe('RESUME_COUNTDOWN_SECONDS', () => {
+  it('es una cuenta más corta que la inicial', () => {
+    expect(RESUME_COUNTDOWN_SECONDS).toBeGreaterThan(0)
+    expect(RESUME_COUNTDOWN_SECONDS).toBeLessThan(COUNTDOWN_SECONDS)
+    expect(countdownValue(0, RESUME_COUNTDOWN_SECONDS)).toBe(RESUME_COUNTDOWN_SECONDS)
   })
 })

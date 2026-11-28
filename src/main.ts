@@ -1,9 +1,9 @@
 import './ui/styles.css'
 import { DEFAULT_CONFIG } from './game/config.ts'
-import { countdownValue } from './game/countdown.ts'
+import { COUNTDOWN_SECONDS, RESUME_COUNTDOWN_SECONDS, countdownValue } from './game/countdown.ts'
 import { createInput } from './game/input.ts'
 import { generatePaths } from './game/path.ts'
-import { drawCountdown, drawGame, gameSize, setupCanvas } from './game/renderer.ts'
+import { drawCountdown, drawGame, drawPause, gameSize, setupCanvas } from './game/renderer.ts'
 import { createSimulation, stepSimulation } from './game/simulation.ts'
 import { showMenu } from './ui/screens.ts'
 
@@ -43,19 +43,28 @@ function startGame(seed: number): void {
   const input = createInput()
   input.setCapturing(true)
 
-  // Durante la cuenta regresiva la simulación no avanza: solo se dibuja el estado inicial.
-  let phase: 'countdown' | 'playing' = 'countdown'
+  // Fases: la cuenta regresiva y la pausa congelan la simulación; solo 'playing' la avanza.
+  type Phase = 'countdown' | 'playing' | 'paused' | 'finished'
+  let phase: Phase = 'countdown'
+  let countdownTotal = COUNTDOWN_SECONDS
+  let countdownLabel = 'Prepárate'
   let countdownStart: number | null = null
   let last = 0
   let frameId = 0
+  const lifetime = new AbortController()
+
+  function startLoop(): void {
+    cancelAnimationFrame(frameId)
+    frameId = requestAnimationFrame(frame)
+  }
 
   function frame(now: number): void {
     if (phase === 'countdown') {
       countdownStart ??= now
-      const value = countdownValue((now - countdownStart) / 1000)
+      const value = countdownValue((now - countdownStart) / 1000, countdownTotal)
       if (value !== null) {
         drawGame(ctx, state)
-        drawCountdown(ctx, config, value)
+        drawCountdown(ctx, config, value, countdownLabel)
         frameId = requestAnimationFrame(frame)
         return
       }
@@ -63,6 +72,7 @@ function startGame(seed: number): void {
       phase = 'playing'
       last = now
     }
+    if (phase !== 'playing') return
 
     stepSimulation(
       state,
@@ -73,17 +83,52 @@ function startGame(seed: number): void {
     drawGame(ctx, state)
 
     if (state.finished) {
+      phase = 'finished'
       input.setCapturing(false)
       actions!.hidden = false
       return
     }
     frameId = requestAnimationFrame(frame)
   }
-  frameId = requestAnimationFrame(frame)
+
+  // Pausa al perder el foco o al ocultar la pestaña. No avanza el tiempo ni se cuentan errores.
+  function pause(): void {
+    if (phase !== 'countdown' && phase !== 'playing') return
+    cancelAnimationFrame(frameId)
+    phase = 'paused'
+    input.clear()
+    drawGame(ctx, state)
+    drawPause(ctx, config)
+  }
+
+  // Reanuda con una cuenta corta; el cronómetro sigue donde se quedó.
+  function resume(): void {
+    if (phase !== 'paused') return
+    phase = 'countdown'
+    countdownTotal = RESUME_COUNTDOWN_SECONDS
+    countdownLabel = 'Continuamos'
+    countdownStart = null
+    startLoop()
+  }
+
+  const { signal } = lifetime
+  window.addEventListener('blur', pause, { signal })
+  document.addEventListener('visibilitychange', () => document.hidden && pause(), { signal })
+  window.addEventListener('click', resume, { signal })
+  window.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.code === 'Space' && !event.repeat) resume()
+    },
+    { signal },
+  )
+
+  startLoop()
 
   back.addEventListener('click', goToMenu)
   stopGame = () => {
     cancelAnimationFrame(frameId)
+    lifetime.abort()
     input.destroy()
   }
 }

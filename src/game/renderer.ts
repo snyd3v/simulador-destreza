@@ -291,7 +291,12 @@ export function drawGame(ctx: CanvasRenderingContext2D, state: SimulationState):
 }
 
 // Cuenta regresiva: oscurece el juego y muestra el número grande en el centro de las áreas.
-export function drawCountdown(ctx: CanvasRenderingContext2D, config: GameConfig, value: number): void {
+export function drawCountdown(
+  ctx: CanvasRenderingContext2D,
+  config: GameConfig,
+  value: number,
+  label: string = 'Prepárate',
+): void {
   const size = gameSize(config)
   const centerX = size.width / 2
   const centerY = PADDING + TITLE_SPACE + LABEL_SPACE + VIEW_HEIGHT / 2
@@ -303,10 +308,33 @@ export function drawCountdown(ctx: CanvasRenderingContext2D, config: GameConfig,
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   ctx.font = `20px ${MONO_FONT}`
-  ctx.fillText('Prepárate', centerX, centerY - 90)
+  ctx.fillText(label, centerX, centerY - 90)
   ctx.fillStyle = COLORS.line
   ctx.font = `bold 140px ${MONO_FONT}`
   ctx.fillText(String(value), centerX, centerY)
+
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'alphabetic'
+}
+
+// Pausa: oscurece el juego congelado e indica cómo continuar.
+export function drawPause(ctx: CanvasRenderingContext2D, config: GameConfig): void {
+  const size = gameSize(config)
+  const centerX = size.width / 2
+  const centerY = PADDING + TITLE_SPACE + LABEL_SPACE + VIEW_HEIGHT / 2
+
+  ctx.fillStyle = 'rgba(8, 10, 14, 0.75)'
+  ctx.fillRect(0, 0, size.width, size.height)
+
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillStyle = COLORS.line
+  ctx.font = `bold 48px ${MONO_FONT}`
+  ctx.fillText('Pausa', centerX, centerY - 20)
+  ctx.fillStyle = COLORS.text
+  ctx.font = `16px ${MONO_FONT}`
+  ctx.fillText('Haz clic o pulsa la barra espaciadora', centerX, centerY + 30)
+  ctx.fillText('para continuar', centerX, centerY + 54)
 
   ctx.textAlign = 'left'
   ctx.textBaseline = 'alphabetic'
