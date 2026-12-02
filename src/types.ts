@@ -45,6 +45,15 @@ export interface GameConfig {
   readonly maxFrameDelta: number
 }
 
+// Nivel de dificultad: cambia lo que exige el camino, no cómo responden los controles.
+export type Difficulty = 'easy' | 'normal' | 'hard'
+
+// Lo que el usuario elige para un ejercicio.
+export interface ExerciseOptions {
+  readonly durationSeconds: number
+  readonly difficulty: Difficulty
+}
+
 // Resultado de una mano al terminar el ejercicio.
 export interface HandResult {
   readonly hand: Hand
