@@ -4,7 +4,6 @@ export interface Palette {
   readonly areaBorder: string
   readonly path: string
   readonly pathEdge: string
-  readonly pathCenter: string
   readonly line: string
   readonly text: string
   readonly textMuted: string
@@ -23,7 +22,6 @@ export const PALETTE_VARS: Readonly<Record<keyof Palette, string>> = {
   areaBorder: '--canvas-area-border',
   path: '--canvas-path',
   pathEdge: '--canvas-path-edge',
-  pathCenter: '--canvas-path-center',
   line: '--canvas-line',
   text: '--canvas-text',
   textMuted: '--canvas-text-muted',
@@ -42,7 +40,6 @@ export const FALLBACK_PALETTE: Palette = {
   areaBorder: '#323a49',
   path: '#2f4a6b',
   pathEdge: '#5b8bc4',
-  pathCenter: '#4a74a8',
   line: '#e6e8ee',
   text: '#c9ced9',
   textMuted: '#98a1b3',
@@ -63,7 +60,6 @@ export function paletteFrom(read: (variable: string) => string): Palette {
     areaBorder: color('areaBorder'),
     path: color('path'),
     pathEdge: color('pathEdge'),
-    pathCenter: color('pathCenter'),
     line: color('line'),
     text: color('text'),
     textMuted: color('textMuted'),

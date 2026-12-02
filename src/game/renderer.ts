@@ -66,8 +66,8 @@ function tracePathLine(
   })
 }
 
-// Dibuja el camino: relleno, bordes y línea central discontinua. Se dibuja en coordenadas del
-// mundo (x del área, y recorrida) y el llamador aplica el zoom.
+// Dibuja el camino: relleno y bordes. Se dibuja en coordenadas del mundo (x del área, y recorrida)
+// y el llamador aplica el zoom.
 function drawPath(
   ctx: CanvasRenderingContext2D,
   path: PathData,
@@ -84,15 +84,6 @@ function drawPath(
   ctx.closePath()
   ctx.fillStyle = palette.path
   ctx.fill()
-
-  // Línea central discontinua.
-  ctx.beginPath()
-  tracePathLine(ctx, path, ys, toY, 0)
-  ctx.strokeStyle = palette.pathCenter
-  ctx.lineWidth = 1.5
-  ctx.setLineDash([6, 8])
-  ctx.stroke()
-  ctx.setLineDash([])
 
   // Bordes: lo que no se debe tocar.
   ctx.strokeStyle = palette.pathEdge
