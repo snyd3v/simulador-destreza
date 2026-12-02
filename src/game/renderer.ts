@@ -2,7 +2,13 @@ import type { Hand, PathData } from '../types.ts'
 import { formatPercent, formatTime } from '../format.ts'
 import { AREA_GAP, PADDING, TITLE_SPACE, type GameLayout } from './layout.ts'
 import type { Palette } from './palette.ts'
-import { getHandResult, HANDS, type SimulationState } from './simulation.ts'
+import {
+  exerciseProgress,
+  getHandResult,
+  HANDS,
+  remainingSeconds,
+  type SimulationState,
+} from './simulation.ts'
 
 const SANS = 'system-ui, "Segoe UI", Roboto, sans-serif'
 const MONO = 'ui-monospace, Consolas, monospace'
@@ -14,6 +20,7 @@ const HAND_LABELS: Readonly<Record<Hand, string>> = {
 
 const SAMPLE_STEP = 4
 const AREA_RADIUS = 12
+const PROGRESS_BAR_HEIGHT = 6
 
 // Posición de la bolita dentro de la zona visible de cada área (0 = arriba, 1 = abajo).
 // Con 0.75 queda en el tercio inferior y se ve el camino por delante.
@@ -148,15 +155,43 @@ function drawHandLabel(
   ctx.fillText(HAND_LABELS[hand], left + 18, baseline)
 }
 
-// Cronómetro total, centrado en la cabecera: rótulo atenuado y valor destacado.
-function drawTotalTime(
+// Barra fina con lo que lleva hecho el ejercicio, sobre la cabecera.
+function drawProgressBar(
   ctx: CanvasRenderingContext2D,
   state: SimulationState,
   width: number,
   palette: Palette,
 ): void {
-  const label = 'Tiempo total'
-  const value = formatTime(state.elapsed)
+  const x = PADDING
+  const y = (PADDING - PROGRESS_BAR_HEIGHT) / 2
+  const trackWidth = width - PADDING * 2
+  const radius = PROGRESS_BAR_HEIGHT / 2
+
+  ctx.beginPath()
+  ctx.roundRect(x, y, trackWidth, PROGRESS_BAR_HEIGHT, radius)
+  ctx.fillStyle = palette.areaBorder
+  ctx.fill()
+
+  const filled = trackWidth * exerciseProgress(state)
+  if (filled > 0) {
+    ctx.beginPath()
+    ctx.roundRect(x, y, filled, PROGRESS_BAR_HEIGHT, radius)
+    ctx.fillStyle = palette.pathEdge
+    ctx.fill()
+  }
+}
+
+// Cabecera: tiempo restante centrado (rótulo atenuado y valor destacado) y barra de progreso.
+function drawTimeHeader(
+  ctx: CanvasRenderingContext2D,
+  state: SimulationState,
+  width: number,
+  palette: Palette,
+): void {
+  drawProgressBar(ctx, state, width, palette)
+
+  const label = 'Tiempo restante'
+  const value = formatTime(remainingSeconds(state))
   const gap = 10
   ctx.textBaseline = 'alphabetic'
   ctx.textAlign = 'left'
@@ -176,7 +211,8 @@ function drawTotalTime(
   ctx.fillText(value, x + labelWidth + gap, baseline)
 }
 
-// Datos de una mano bajo su área: tiempo, porcentaje dentro del camino y errores.
+// Datos de una mano bajo su área: porcentaje dentro del camino, tiempo fuera y errores. El tiempo
+// de cada mano no se muestra: es el mismo para las dos y ya está en la cabecera.
 function drawHandHud(
   ctx: CanvasRenderingContext2D,
   state: SimulationState,
@@ -187,10 +223,9 @@ function drawHandHud(
   palette: Palette,
 ): void {
   const result = getHandResult(state, hand)
-  const finished = state.balls[hand].finished
   const rows: ReadonlyArray<readonly [string, string, string]> = [
-    ['Tiempo', `${formatTime(result.timeSeconds)}${finished ? ' ✓' : ''}`, palette.text],
     ['Dentro', formatPercent(result.percentInside), palette.text],
+    ['Fuera', formatTime(result.timeOutsideSeconds), palette.text],
     ['Errores', String(result.errors), result.errors > 0 ? palette.ballOutside : palette.text],
   ]
   ctx.textBaseline = 'alphabetic'
@@ -222,7 +257,7 @@ export function drawGame(
   ctx.fillStyle = palette.background
   ctx.fillRect(0, 0, layout.width, layout.height)
 
-  drawTotalTime(ctx, state, layout.width, palette)
+  drawTimeHeader(ctx, state, layout.width, palette)
 
   // Alto visible y posición de la bolita, en unidades del mundo (antes del zoom).
   const worldView = viewHeight / zoom

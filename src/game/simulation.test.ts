@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_CONFIG } from './config.ts'
+import { DIFFICULTIES, createGameConfig } from './difficulty.ts'
 import { generatePaths } from './path.ts'
-import { createSimulation, getExerciseResult, getHandResult, stepSimulation } from './simulation.ts'
+import {
+  createSimulation,
+  exerciseDuration,
+  exerciseProgress,
+  getExerciseResult,
+  getHandResult,
+  remainingSeconds,
+  stepSimulation,
+} from './simulation.ts'
 import type { Direction, Hand, PathData } from '../types.ts'
 
 const IDLE: Record<Hand, Direction> = { left: 0, right: 0 }
@@ -145,6 +154,57 @@ describe('stepSimulation: meta', () => {
   })
 })
 
+describe('duración, tiempo restante y avance', () => {
+  it('la duración es el largo del recorrido entre la velocidad vertical', () => {
+    expect(exerciseDuration(config)).toBeCloseTo(config.courseLength / config.verticalSpeed, 9)
+    expect(exerciseDuration(config)).toBe(50)
+  })
+
+  it('al empezar falta toda la duración y el avance es 0', () => {
+    const state = newSimulation()
+    expect(remainingSeconds(state)).toBe(exerciseDuration(config))
+    expect(exerciseProgress(state)).toBe(0)
+  })
+
+  it('el tiempo restante baja y el avance sube a medida que pasa el tiempo', () => {
+    const state = newSimulation()
+    run(state, 10, 0.01)
+    expect(remainingSeconds(state)).toBeCloseTo(40, 6)
+    expect(exerciseProgress(state)).toBeCloseTo(0.2, 6)
+    run(state, 15, 0.01)
+    expect(remainingSeconds(state)).toBeCloseTo(25, 6)
+    expect(exerciseProgress(state)).toBeCloseTo(0.5, 6)
+  })
+
+  it('al terminar el tiempo restante es exactamente 0 y el avance 1', () => {
+    const state = newSimulation()
+    run(state, exerciseDuration(config) + 1, 1 / 60)
+    expect(state.finished).toBe(true)
+    expect(remainingSeconds(state)).toBe(0)
+    expect(exerciseProgress(state)).toBe(1)
+  })
+
+  it('con cualquier nivel, el ejercicio termina justo en la duración elegida', () => {
+    for (const difficulty of DIFFICULTIES) {
+      for (const durationSeconds of [60, 195]) {
+        const levelConfig = createGameConfig({ durationSeconds, difficulty })
+        const state = createSimulation(generatePaths(7, levelConfig), levelConfig)
+        expect(exerciseDuration(levelConfig)).toBeCloseTo(durationSeconds, 9)
+
+        // Un segundo antes del final: aún falta ese segundo y no ha terminado.
+        run(state, durationSeconds - 1, 1 / 60)
+        expect(state.finished).toBe(false)
+        expect(remainingSeconds(state)).toBeCloseTo(1, 4)
+
+        run(state, 2, 1 / 60)
+        expect(state.finished).toBe(true)
+        expect(state.elapsed).toBeCloseTo(durationSeconds, 4)
+        expect(remainingSeconds(state)).toBe(0)
+      }
+    }
+  })
+})
+
 // Camino recto en x = 150 y ancho 90: con radio 10 la bolita sale cuando |x − 150| > 35.
 // A 200 px/s y dt = 0.01 la bolita avanza 2 px por paso, así que nunca cae justo en el borde.
 const straight = (hand: Hand, length = config.courseLength): PathData => ({
@@ -250,7 +310,13 @@ describe('detección de errores', () => {
 describe('getHandResult', () => {
   it('devuelve 100 % dentro si todavía no ha pasado tiempo', () => {
     const result = getHandResult(newStraight(), 'left')
-    expect(result).toEqual({ hand: 'left', timeSeconds: 0, errors: 0, percentInside: 100 })
+    expect(result).toEqual({
+      hand: 'left',
+      timeSeconds: 0,
+      timeOutsideSeconds: 0,
+      errors: 0,
+      percentInside: 100,
+    })
   })
 
   it('calcula el porcentaje de tiempo dentro del camino', () => {
@@ -261,6 +327,7 @@ describe('getHandResult', () => {
     expect(result.hand).toBe('left')
     expect(result.errors).toBe(1)
     expect(result.timeSeconds).toBeCloseTo(2, 6)
+    expect(result.timeOutsideSeconds).toBeCloseTo(0.83, 6)
     expect(result.percentInside).toBeCloseTo((1 - 0.83 / 2) * 100, 4)
   })
 

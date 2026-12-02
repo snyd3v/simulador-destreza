@@ -58,6 +58,7 @@ export interface ExerciseOptions {
 export interface HandResult {
   readonly hand: Hand
   readonly timeSeconds: number
+  readonly timeOutsideSeconds: number
   readonly errors: number
   readonly percentInside: number
 }

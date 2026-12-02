@@ -104,6 +104,25 @@ function updateErrors(ball: BallState, path: PathData, config: GameConfig, dt: n
   }
 }
 
+// Duración del ejercicio en segundos: lo que tarda una bolita en recorrer todo el camino.
+export function exerciseDuration(config: GameConfig): number {
+  return config.courseLength / config.verticalSpeed
+}
+
+// Segundos que faltan para terminar. Vale exactamente 0 cuando el ejercicio ha terminado, sin
+// restos de coma flotante.
+export function remainingSeconds(state: SimulationState): number {
+  if (state.finished) return 0
+  return Math.max(0, exerciseDuration(state.config) - state.elapsed)
+}
+
+// Avance del ejercicio, de 0 (salida) a 1 (terminado).
+export function exerciseProgress(state: SimulationState): number {
+  if (state.finished) return 1
+  const duration = exerciseDuration(state.config)
+  return duration > 0 ? Math.min(1, Math.max(0, state.elapsed / duration)) : 1
+}
+
 // Resultado de una mano. El porcentaje es 100 si todavía no ha transcurrido tiempo.
 export function getHandResult(state: SimulationState, hand: Hand): HandResult {
   const ball = state.balls[hand]
@@ -111,6 +130,7 @@ export function getHandResult(state: SimulationState, hand: Hand): HandResult {
   return {
     hand,
     timeSeconds: ball.elapsed,
+    timeOutsideSeconds: ball.timeOutside,
     errors: ball.errors,
     percentInside: Math.min(100, Math.max(0, percentInside)),
   }
