@@ -308,6 +308,109 @@ describe('detección de errores', () => {
   })
 })
 
+// Camino recto: con pasos de 0.01 s, la bolita que empuja hacia un lado queda dentro hasta el paso 17
+// (dx = 34) y sale en el 18 (dx = 36).
+describe('errores nuevos que devuelve stepSimulation', () => {
+  const push = (state: ReturnType<typeof newStraight>, left: Direction, right: Direction = 0) =>
+    stepSimulation(state, { left, right }, 0.01)
+
+  it('no devuelve nada mientras todo va dentro del camino', () => {
+    const state = newStraight()
+    for (let i = 0; i < 17; i++) expect(push(state, 1)).toEqual([])
+    expect(push(newStraight(), 0)).toEqual([])
+  })
+
+  it('devuelve la mano en el paso exacto en que sale del camino', () => {
+    const state = newStraight()
+    for (let i = 0; i < 17; i++) push(state, 1)
+    expect(push(state, 1)).toEqual(['left'])
+  })
+
+  it('también avisa de la mano derecha y de las salidas por la izquierda', () => {
+    const right = newStraight()
+    for (let i = 0; i < 17; i++) push(right, 0, 1)
+    expect(push(right, 0, 1)).toEqual(['right'])
+
+    const left = newStraight()
+    for (let i = 0; i < 17; i++) push(left, -1)
+    expect(push(left, -1)).toEqual(['left'])
+  })
+
+  it('un tramo continuo fuera del camino avisa una sola vez', () => {
+    const state = newStraight()
+    for (let i = 0; i < 17; i++) push(state, 1)
+    expect(push(state, 1)).toEqual(['left'])
+    for (let i = 0; i < 100; i++) expect(push(state, 1)).toEqual([])
+  })
+
+  it('rozar el borde no avisa de nuevo hasta volver dentro con margen', () => {
+    const state = newStraight()
+    for (let i = 0; i < 18; i++) push(state, 1) // sale: aviso
+    expect(push(state, -1)).toEqual([]) // dx = 34: dentro, pero a menos de 2 px del borde
+    expect(push(state, 1)).toEqual([]) // dx = 36: fuera otra vez, sin aviso
+  })
+
+  it('avisa de nuevo tras volver dentro con el margen de reentrada', () => {
+    const state = newStraight()
+    for (let i = 0; i < 18; i++) push(state, 1)
+    for (let i = 0; i < 3; i++) expect(push(state, -1)).toEqual([]) // dx = 30
+    expect(push(state, 1)).toEqual([]) // dx = 32
+    expect(push(state, 1)).toEqual([]) // dx = 34
+    expect(push(state, 1)).toEqual(['left']) // dx = 36
+  })
+
+  it('si las dos manos salen en el mismo paso, avisa de ambas, izquierda primero', () => {
+    const state = newStraight()
+    for (let i = 0; i < 17; i++) push(state, 1, -1)
+    expect(push(state, 1, -1)).toEqual(['left', 'right'])
+  })
+
+  it('cada mano avisa por su cuenta cuando salen en pasos distintos', () => {
+    const state = newStraight()
+    for (let i = 0; i < 17; i++) push(state, 1, 0)
+    expect(push(state, 1, 0)).toEqual(['left'])
+    for (let i = 0; i < 17; i++) push(state, 1, 1)
+    expect(push(state, 1, 1)).toEqual(['right'])
+  })
+
+  it('el total de avisos de cada mano coincide con su contador de errores', () => {
+    // La izquierda va y viene cada 25 pasos y la derecha cada 30: muchas salidas y entradas.
+    const state = newStraight(6000)
+    const warned = { left: 0, right: 0 }
+    for (let i = 0; i < 1000; i++) {
+      const left: Direction = Math.floor(i / 25) % 2 === 0 ? 1 : -1
+      const right: Direction = Math.floor(i / 30) % 2 === 0 ? -1 : 1
+      for (const hand of push(state, left, right)) warned[hand] += 1
+    }
+    expect(state.balls.left.errors).toBeGreaterThan(3)
+    expect(state.balls.right.errors).toBeGreaterThan(3)
+    expect(warned.left).toBe(state.balls.left.errors)
+    expect(warned.right).toBe(state.balls.right.errors)
+  })
+
+  it('no devuelve nada si el paso se ignora o el ejercicio ya terminó', () => {
+    const state = newStraight(120)
+    expect(stepSimulation(state, { left: 1, right: 0 }, 0)).toEqual([])
+    expect(stepSimulation(state, { left: 1, right: 0 }, -1)).toEqual([])
+    expect(stepSimulation(state, { left: 1, right: 0 }, Number.NaN)).toEqual([])
+
+    for (let i = 0; i < 200 && !state.finished; i++) push(state, 1)
+    expect(state.finished).toBe(true)
+    expect(push(state, 1)).toEqual([])
+  })
+
+  it('avisa también si la salida ocurre en el paso en que llega a la meta', () => {
+    // La meta (21.5 px) llega durante el paso 18, justo el paso en que la bolita sale del camino.
+    const state = newStraight(21.5)
+    for (let i = 0; i < 17; i++) expect(push(state, 1)).toEqual([])
+    expect(state.balls.left.finished).toBe(false)
+
+    expect(push(state, 1)).toEqual(['left'])
+    expect(state.balls.left.finished).toBe(true)
+    expect(state.balls.left.errors).toBe(1)
+  })
+})
+
 describe('getHandResult', () => {
   it('devuelve 100 % dentro si todavía no ha pasado tiempo', () => {
     const result = getHandResult(newStraight(), 'left')

@@ -51,18 +51,26 @@ export function createSimulation(
   return { config, paths, balls: { left: ball('left'), right: ball('right') }, elapsed: 0, finished: false }
 }
 
+// Sin errores nuevos. Se devuelve siempre la misma lista para no crear una por fotograma.
+const NO_NEW_ERRORS: readonly Hand[] = []
+
 // Avanza la simulación `dt` segundos con la dirección que pide cada mano. Muta el estado.
 //
 // `dt` se limita a `config.maxFrameDelta` para evitar saltos al volver de otra pestaña. Una bolita
 // que llega a la meta se detiene y espera a la otra; solo cuenta el tiempo que tardó en llegar.
+//
+// Devuelve las manos que cometieron un error nuevo en este paso (en orden izquierda, derecha), para
+// que quien llama pueda reaccionar, p. ej. con un sonido, sin que la simulación toque el audio ni
+// el DOM. Es la misma regla que el contador de errores: una por cada salida del camino.
 export function stepSimulation(
   state: SimulationState,
   directions: Readonly<Record<Hand, Direction>>,
   dt: number,
-): void {
-  if (state.finished || !Number.isFinite(dt) || dt <= 0) return
+): readonly Hand[] {
+  if (state.finished || !Number.isFinite(dt) || dt <= 0) return NO_NEW_ERRORS
 
   const { config } = state
+  let newErrors: Hand[] | null = null
   const delta = Math.min(dt, config.maxFrameDelta)
   const minX = config.ballRadius
   const maxX = config.areaWidth - config.ballRadius
@@ -84,11 +92,12 @@ export function stepSimulation(
     ball.x = Math.min(maxX, Math.max(minX, ball.x + directions[hand] * config.horizontalSpeed * effective))
     ball.elapsed += effective
 
-    updateErrors(ball, state.paths[hand], config, effective)
+    if (updateErrors(ball, state.paths[hand], config, effective)) (newErrors ??= []).push(hand)
   }
 
   state.elapsed = Math.max(state.balls.left.elapsed, state.balls.right.elapsed)
   state.finished = state.balls.left.finished && state.balls.right.finished
+  return newErrors ?? NO_NEW_ERRORS
 }
 
 // Una bolita está fuera cuando |x − centroX(y)| + radio > ancho / 2.
@@ -96,7 +105,9 @@ export function stepSimulation(
 // El error se cuenta solo en la transición dentro → fuera. Para poder contar otro, la bolita debe
 // volver dentro con `reentryMargin` de holgura; así rozar el borde no suma errores repetidos. El
 // tiempo fuera es geométrico: cuenta mientras la bolita sobresale, haya error nuevo o no.
-function updateErrors(ball: BallState, path: PathData, config: GameConfig, dt: number): void {
+//
+// Devuelve true si en este paso se contó un error nuevo.
+function updateErrors(ball: BallState, path: PathData, config: GameConfig, dt: number): boolean {
   const reach = Math.abs(ball.x - path.centroX(ball.y)) + config.ballRadius
   const half = path.width / 2
 
@@ -106,10 +117,12 @@ function updateErrors(ball: BallState, path: PathData, config: GameConfig, dt: n
     if (!ball.errorLatched) {
       ball.errors += 1
       ball.errorLatched = true
+      return true
     }
   } else if (reach <= half - config.reentryMargin) {
     ball.errorLatched = false
   }
+  return false
 }
 
 // Duración del ejercicio en segundos: lo que tarda una bolita en recorrer todo el camino.
