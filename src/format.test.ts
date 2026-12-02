@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { describeDuration, formatDuration, formatPercent, formatTime } from './format.ts'
+import { describeDuration, formatDuration, formatPercent, formatRate, formatTime } from './format.ts'
+
+describe('formatRate', () => {
+  it('usa un decimal', () => {
+    expect(formatRate(0)).toBe('0.0')
+    expect(formatRate(4)).toBe('4.0')
+    expect(formatRate(3.456)).toBe('3.5')
+  })
+
+  it('trata los valores negativos como cero', () => {
+    expect(formatRate(-2)).toBe('0.0')
+  })
+})
 
 describe('describeDuration', () => {
   it('dice los minutos y los segundos en palabras', () => {

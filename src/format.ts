@@ -24,6 +24,11 @@ export function describeDuration(seconds: number): string {
   return secs === 0 ? minutesText : `${minutesText} y ${secsText}`
 }
 
+// Tasa con un decimal, p. ej. los errores por minuto: "3.5".
+export function formatRate(value: number): string {
+  return Math.max(0, value).toFixed(1)
+}
+
 // Porcentaje (0–100) con un decimal, p. ej. "87.5 %".
 export function formatPercent(percent: number): string {
   return `${Math.min(100, Math.max(0, percent)).toFixed(1)} %`

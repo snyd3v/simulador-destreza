@@ -131,7 +131,7 @@ function startGame(seed: number, options: ExerciseOptions): void {
   function showFinalResults(): void {
     stopGame?.()
     stopGame = null
-    showResults(root, getExerciseResult(state, seed), {
+    showResults(root, getExerciseResult(state, seed, options.difficulty), {
       onRepeatNew: () => startGame(randomSeed(), options),
       onRepeatSame: () => startGame(seed, options),
       onMenu: goToMenu,

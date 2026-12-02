@@ -60,13 +60,18 @@ export interface HandResult {
   readonly timeSeconds: number
   readonly timeOutsideSeconds: number
   readonly errors: number
+  readonly errorsPerMinute: number
   readonly percentInside: number
 }
 
 // Resultado completo del ejercicio, listo para la pantalla de resultados.
 export interface ExerciseResult {
   readonly seed: number
+  readonly difficulty: Difficulty
+  // Duración elegida; `timeSeconds` es lo que realmente transcurrió (la misma, salvo error de redondeo).
+  readonly durationSeconds: number
   readonly timeSeconds: number
   readonly totalErrors: number
+  readonly errorsPerMinute: number
   readonly hands: Readonly<Record<Hand, HandResult>>
 }

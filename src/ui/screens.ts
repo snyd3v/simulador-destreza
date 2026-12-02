@@ -1,4 +1,4 @@
-import { describeDuration, formatDuration, formatPercent, formatTime } from '../format.ts'
+import { describeDuration, formatDuration, formatPercent, formatRate, formatTime } from '../format.ts'
 import {
   DEFAULT_DIFFICULTY,
   DIFFICULTIES,
@@ -169,25 +169,28 @@ export interface ResultsActions {
   onMenu: () => void
 }
 
-// Pantalla de resultados: tiempos, errores y % dentro del camino por mano, con la semilla usada.
+// Pantalla de resultados: errores, errores por minuto, % dentro y tiempo fuera del camino por mano,
+// con el nivel, la duración y la semilla usados (los tres definen el recorrido).
 export function showResults(container: HTMLElement, result: ExerciseResult, actions: ResultsActions): void {
   const { left, right } = result.hands
   const clean = result.totalErrors === 0
+  const cleanClass = clean ? ' is-clean' : ''
   container.innerHTML = `
     <main class="results card">
       <header class="card-header">
         <p class="eyebrow">Ejercicio completado</p>
         <h1>Resultados</h1>
+        <p class="lead">Nivel ${DIFFICULTY_INFO[result.difficulty].label} · ${formatDuration(result.durationSeconds)} de duración</p>
       </header>
 
       <section class="stats" aria-label="Resumen">
         <div class="stat">
-          <span class="stat-label">Tiempo total</span>
-          <span class="stat-value">${formatTime(result.timeSeconds)}</span>
+          <span class="stat-label">Errores</span>
+          <span class="stat-value${cleanClass}">${result.totalErrors}</span>
         </div>
         <div class="stat">
-          <span class="stat-label">Errores</span>
-          <span class="stat-value${clean ? ' is-clean' : ''}">${result.totalErrors}</span>
+          <span class="stat-label">Errores por minuto</span>
+          <span class="stat-value${cleanClass}">${formatRate(result.errorsPerMinute)}</span>
         </div>
       </section>
 
@@ -201,9 +204,10 @@ export function showResults(container: HTMLElement, result: ExerciseResult, acti
           </tr>
         </thead>
         <tbody>
-          <tr><th scope="row">Tiempo</th><td>${formatTime(left.timeSeconds)}</td><td>${formatTime(right.timeSeconds)}</td></tr>
           <tr><th scope="row">Errores</th><td>${left.errors}</td><td>${right.errors}</td></tr>
+          <tr><th scope="row">Errores por minuto</th><td>${formatRate(left.errorsPerMinute)}</td><td>${formatRate(right.errorsPerMinute)}</td></tr>
           <tr><th scope="row">Tiempo dentro</th><td>${formatPercent(left.percentInside)}</td><td>${formatPercent(right.percentInside)}</td></tr>
+          <tr><th scope="row">Tiempo fuera</th><td>${formatTime(left.timeOutsideSeconds)}</td><td>${formatTime(right.timeOutsideSeconds)}</td></tr>
         </tbody>
       </table>
 

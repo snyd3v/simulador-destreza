@@ -4,6 +4,7 @@ import { DIFFICULTIES, createGameConfig } from './difficulty.ts'
 import { generatePaths } from './path.ts'
 import {
   createSimulation,
+  errorsPerMinute,
   exerciseDuration,
   exerciseProgress,
   getExerciseResult,
@@ -315,6 +316,7 @@ describe('getHandResult', () => {
       timeSeconds: 0,
       timeOutsideSeconds: 0,
       errors: 0,
+      errorsPerMinute: 0,
       percentInside: 100,
     })
   })
@@ -328,6 +330,7 @@ describe('getHandResult', () => {
     expect(result.errors).toBe(1)
     expect(result.timeSeconds).toBeCloseTo(2, 6)
     expect(result.timeOutsideSeconds).toBeCloseTo(0.83, 6)
+    expect(result.errorsPerMinute).toBeCloseTo(30, 6) // 1 error en 2 s
     expect(result.percentInside).toBeCloseTo((1 - 0.83 / 2) * 100, 4)
   })
 
@@ -338,15 +341,31 @@ describe('getHandResult', () => {
   })
 })
 
+describe('errorsPerMinute', () => {
+  it('escala los errores a un minuto', () => {
+    expect(errorsPerMinute(3, 60)).toBe(3)
+    expect(errorsPerMinute(3, 120)).toBe(1.5)
+    expect(errorsPerMinute(1, 30)).toBe(2)
+    expect(errorsPerMinute(0, 90)).toBe(0)
+  })
+
+  it('es 0 si todavía no ha pasado tiempo', () => {
+    expect(errorsPerMinute(5, 0)).toBe(0)
+  })
+})
+
 describe('getExerciseResult', () => {
-  it('reúne semilla, tiempo total, errores y resultado de cada mano', () => {
+  it('reúne semilla, nivel, duración, errores y resultado de cada mano', () => {
     const state = newStraight(120) // la meta está a 1 s
     stepLeft(state, 1, 120) // la izquierda se sale y termina; la derecha va quieta, dentro
     expect(state.finished).toBe(true)
 
-    const result = getExerciseResult(state, 777)
+    const result = getExerciseResult(state, 777, 'hard')
     expect(result.seed).toBe(777)
+    expect(result.difficulty).toBe('hard')
+    expect(result.durationSeconds).toBe(exerciseDuration(config))
     expect(result.timeSeconds).toBeCloseTo(1, 6)
+    expect(result.errorsPerMinute).toBeCloseTo(60, 6) // 1 error en 1 s
     expect(result.totalErrors).toBe(1)
     expect(result.hands.left.errors).toBe(1)
     expect(result.hands.left.percentInside).toBeLessThan(100)
@@ -358,6 +377,24 @@ describe('getExerciseResult', () => {
   it('suma los errores de las dos manos', () => {
     const state = newStraight(240)
     for (let i = 0; i < 240; i++) stepSimulation(state, { left: 1, right: -1 }, 0.01)
-    expect(getExerciseResult(state, 1).totalErrors).toBe(2)
+    const result = getExerciseResult(state, 1, 'normal')
+    expect(result.totalErrors).toBe(2)
+    // Por minuto, el total es la suma de lo que hace cada mano.
+    expect(result.errorsPerMinute).toBeCloseTo(
+      result.hands.left.errorsPerMinute + result.hands.right.errorsPerMinute,
+      6,
+    )
+  })
+
+  it('la duración es la elegida con cada nivel', () => {
+    for (const difficulty of DIFFICULTIES) {
+      const levelConfig = createGameConfig({ durationSeconds: 90, difficulty })
+      const state = createSimulation(generatePaths(3, levelConfig), levelConfig)
+      run(state, 91, 1 / 60)
+      const result = getExerciseResult(state, 3, difficulty)
+      expect(result.difficulty).toBe(difficulty)
+      expect(result.durationSeconds).toBeCloseTo(90, 9)
+      expect(result.timeSeconds).toBeCloseTo(90, 4)
+    }
   })
 })

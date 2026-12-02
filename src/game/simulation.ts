@@ -1,4 +1,12 @@
-import type { Direction, ExerciseResult, GameConfig, Hand, HandResult, PathData } from '../types.ts'
+import type {
+  Difficulty,
+  Direction,
+  ExerciseResult,
+  GameConfig,
+  Hand,
+  HandResult,
+  PathData,
+} from '../types.ts'
 import { DEFAULT_CONFIG } from './config.ts'
 
 export const HANDS: readonly Hand[] = ['left', 'right']
@@ -123,6 +131,12 @@ export function exerciseProgress(state: SimulationState): number {
   return duration > 0 ? Math.min(1, Math.max(0, state.elapsed / duration)) : 1
 }
 
+// Errores por minuto de ejercicio. Permite comparar ejercicios de distinta duración; es 0 si todavía
+// no ha transcurrido tiempo.
+export function errorsPerMinute(errors: number, seconds: number): number {
+  return seconds > 0 ? (errors * 60) / seconds : 0
+}
+
 // Resultado de una mano. El porcentaje es 100 si todavía no ha transcurrido tiempo.
 export function getHandResult(state: SimulationState, hand: Hand): HandResult {
   const ball = state.balls[hand]
@@ -132,18 +146,24 @@ export function getHandResult(state: SimulationState, hand: Hand): HandResult {
     timeSeconds: ball.elapsed,
     timeOutsideSeconds: ball.timeOutside,
     errors: ball.errors,
+    errorsPerMinute: errorsPerMinute(ball.errors, ball.elapsed),
     percentInside: Math.min(100, Math.max(0, percentInside)),
   }
 }
 
-// Resultado del ejercicio. `seed` es la semilla base con la que se generaron los recorridos.
-export function getExerciseResult(state: SimulationState, seed: number): ExerciseResult {
+// Resultado del ejercicio. `seed` es la semilla base con la que se generaron los recorridos y
+// `difficulty` el nivel jugado; la duración sale de la configuración de la simulación.
+export function getExerciseResult(state: SimulationState, seed: number, difficulty: Difficulty): ExerciseResult {
   const left = getHandResult(state, 'left')
   const right = getHandResult(state, 'right')
+  const totalErrors = left.errors + right.errors
   return {
     seed,
+    difficulty,
+    durationSeconds: exerciseDuration(state.config),
     timeSeconds: state.elapsed,
-    totalErrors: left.errors + right.errors,
+    totalErrors,
+    errorsPerMinute: errorsPerMinute(totalErrors, state.elapsed),
     hands: { left, right },
   }
 }
