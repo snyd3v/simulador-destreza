@@ -1,5 +1,39 @@
 import { describe, expect, it } from 'vitest'
-import { formatPercent, formatTime } from './format.ts'
+import { describeDuration, formatDuration, formatPercent, formatTime } from './format.ts'
+
+describe('describeDuration', () => {
+  it('dice los minutos y los segundos en palabras', () => {
+    expect(describeDuration(60)).toBe('1 minuto')
+    expect(describeDuration(120)).toBe('2 minutos')
+    expect(describeDuration(90)).toBe('1 minuto y 30 segundos')
+    expect(describeDuration(135)).toBe('2 minutos y 15 segundos')
+    expect(describeDuration(300)).toBe('5 minutos')
+  })
+
+  it('usa solo segundos por debajo del minuto', () => {
+    expect(describeDuration(45)).toBe('45 segundos')
+    expect(describeDuration(1)).toBe('1 segundo')
+  })
+})
+
+describe('formatDuration', () => {
+  it('formatea como m:ss', () => {
+    expect(formatDuration(60)).toBe('1:00')
+    expect(formatDuration(90)).toBe('1:30')
+    expect(formatDuration(120)).toBe('2:00')
+    expect(formatDuration(300)).toBe('5:00')
+  })
+
+  it('rellena los segundos con un cero', () => {
+    expect(formatDuration(65)).toBe('1:05')
+    expect(formatDuration(5)).toBe('0:05')
+  })
+
+  it('redondea los segundos y trata los negativos como cero', () => {
+    expect(formatDuration(89.6)).toBe('1:30')
+    expect(formatDuration(-10)).toBe('0:00')
+  })
+})
 
 describe('formatTime', () => {
   it('formatea como mm:ss.d', () => {

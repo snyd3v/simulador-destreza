@@ -1,6 +1,6 @@
 import './ui/styles.css'
-import { DEFAULT_CONFIG } from './game/config.ts'
 import { COUNTDOWN_SECONDS, RESUME_COUNTDOWN_SECONDS, countdownValue } from './game/countdown.ts'
+import { createGameConfig } from './game/difficulty.ts'
 import { createInput } from './game/input.ts'
 import { DEFAULT_ZOOM, computeLayout } from './game/layout.ts'
 import { generatePaths } from './game/path.ts'
@@ -9,7 +9,9 @@ import { randomSeed } from './game/rng.ts'
 import { createSimulation, getExerciseResult, stepSimulation } from './game/simulation.ts'
 import { showMenu, showResults } from './ui/screens.ts'
 import { readPalette } from './ui/palette.ts'
+import { loadSettings, updateSettings } from './ui/settings.ts'
 import { initTheme } from './ui/theme.ts'
+import type { ExerciseOptions } from './types.ts'
 
 initTheme()
 
@@ -26,10 +28,13 @@ let stopGame: (() => void) | null = null
 function goToMenu(): void {
   stopGame?.()
   stopGame = null
-  showMenu(root, startGame)
+  showMenu(root, loadSettings(), (seed, options) => {
+    updateSettings(options)
+    startGame(seed, options)
+  })
 }
 
-function startGame(seed: number): void {
+function startGame(seed: number, options: ExerciseOptions): void {
   stopGame?.()
 
   root.innerHTML = `
@@ -40,7 +45,7 @@ function startGame(seed: number): void {
   const canvas = root.querySelector<HTMLCanvasElement>('#game')
   if (!canvas) throw new Error('Faltan elementos de la pantalla de juego')
 
-  const config = DEFAULT_CONFIG
+  const config = createGameConfig(options)
   const layout = computeLayout(config, DEFAULT_ZOOM, {
     width: document.documentElement.clientWidth,
     height: window.innerHeight,
@@ -127,8 +132,8 @@ function startGame(seed: number): void {
     stopGame?.()
     stopGame = null
     showResults(root, getExerciseResult(state, seed), {
-      onRepeatNew: () => startGame(randomSeed()),
-      onRepeatSame: () => startGame(seed),
+      onRepeatNew: () => startGame(randomSeed(), options),
+      onRepeatSame: () => startGame(seed, options),
       onMenu: goToMenu,
     })
   }

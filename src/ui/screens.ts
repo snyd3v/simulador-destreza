@@ -1,7 +1,23 @@
-import { formatPercent, formatTime } from '../format.ts'
+import { describeDuration, formatDuration, formatPercent, formatTime } from '../format.ts'
+import {
+  DEFAULT_DIFFICULTY,
+  DIFFICULTIES,
+  DURATION_STEP,
+  MAX_DURATION,
+  MIN_DURATION,
+  clampDuration,
+  parseDifficulty,
+} from '../game/difficulty.ts'
 import { MAX_SEED, parseSeed, randomSeed } from '../game/rng.ts'
-import type { ExerciseResult } from '../types.ts'
+import type { Difficulty, ExerciseOptions, ExerciseResult } from '../types.ts'
 import { toggleTheme } from './theme.ts'
+
+// Textos de cada nivel para el menú.
+const DIFFICULTY_INFO: Readonly<Record<Difficulty, { readonly label: string; readonly hint: string }>> = {
+  easy: { label: 'Fácil', hint: 'Camino ancho, avance lento y curvas suaves' },
+  normal: { label: 'Normal', hint: 'Camino medio y curvas moderadas' },
+  hard: { label: 'Difícil', hint: 'Camino estrecho, avance rápido y curvas marcadas' },
+}
 
 const ICON_ATTRIBUTES =
   'class="icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" ' +
@@ -25,9 +41,22 @@ function createThemeToggle(): HTMLButtonElement {
   return button
 }
 
-// Menú inicial: instrucciones, semilla opcional y botón de comenzar.
-// Llama a `onStart` con la semilla escrita, o con una aleatoria si el campo está vacío.
-export function showMenu(container: HTMLElement, onStart: (seed: number) => void): void {
+export function showMenu(
+  container: HTMLElement,
+  initial: ExerciseOptions,
+  onStart: (seed: number, options: ExerciseOptions) => void,
+): void {
+  const initialDuration = clampDuration(initial.durationSeconds)
+  const difficultyChoices = DIFFICULTIES.map((difficulty) => {
+    const { label, hint } = DIFFICULTY_INFO[difficulty]
+    return `
+          <label class="choice">
+            <input type="radio" name="difficulty" value="${difficulty}"${difficulty === initial.difficulty ? ' checked' : ''} />
+            <span class="choice-title">${label}</span>
+            <span class="choice-hint">${hint}</span>
+          </label>`
+  }).join('')
+
   container.innerHTML = `
     <main class="menu card">
       <header class="card-header">
@@ -51,12 +80,33 @@ export function showMenu(container: HTMLElement, onStart: (seed: number) => void
       </section>
 
       <form id="menu-form" class="menu-form" novalidate>
-        <label for="menu-seed">Semilla <span class="optional">(opcional)</span></label>
-        <input id="menu-seed" type="text" inputmode="numeric" autocomplete="off" placeholder="Recorrido nuevo" aria-describedby="menu-hint menu-error" />
-        <p id="menu-hint" class="menu-hint">
-          Con la misma semilla se repiten los mismos recorridos, útil para comparar tiempos.
-        </p>
-        <p id="menu-error" class="menu-error" role="alert"></p>
+        <fieldset class="option-group">
+          <legend>Nivel de dificultad</legend>
+          <div class="choices">${difficultyChoices}
+          </div>
+        </fieldset>
+
+        <div class="option-group">
+          <div class="range-head">
+            <label for="menu-duration">Duración</label>
+            <output id="menu-duration-value" for="menu-duration">${formatDuration(initialDuration)}</output>
+          </div>
+          <input id="menu-duration" type="range" min="${MIN_DURATION}" max="${MAX_DURATION}" step="${DURATION_STEP}" value="${initialDuration}" />
+          <div class="range-scale" aria-hidden="true">
+            <span>${formatDuration(MIN_DURATION)}</span>
+            <span>${formatDuration(MAX_DURATION)}</span>
+          </div>
+        </div>
+
+        <div class="option-group">
+          <label for="menu-seed">Semilla <span class="optional">(opcional)</span></label>
+          <input id="menu-seed" type="text" inputmode="numeric" autocomplete="off" placeholder="Recorrido nuevo" aria-describedby="menu-hint menu-error" />
+          <p id="menu-hint" class="menu-hint">
+            Con la misma semilla, nivel y duración se repiten los mismos recorridos, útil para comparar.
+          </p>
+          <p id="menu-error" class="menu-error" role="alert"></p>
+        </div>
+
         <button type="submit" class="primary large">Comenzar</button>
       </form>
 
@@ -70,13 +120,33 @@ export function showMenu(container: HTMLElement, onStart: (seed: number) => void
   const form = container.querySelector<HTMLFormElement>('#menu-form')
   const input = container.querySelector<HTMLInputElement>('#menu-seed')
   const error = container.querySelector<HTMLElement>('#menu-error')
-  if (!form || !input || !error) throw new Error('Faltan elementos del menú')
+  const duration = container.querySelector<HTMLInputElement>('#menu-duration')
+  const durationValue = container.querySelector<HTMLOutputElement>('#menu-duration-value')
+  if (!form || !input || !error || !duration || !durationValue) throw new Error('Faltan elementos del menú')
+
+  // El valor se muestra como m:ss; para lectores de pantalla se dice en palabras.
+  const showDuration = (): void => {
+    const seconds = clampDuration(Number(duration.value))
+    durationValue.textContent = formatDuration(seconds)
+    duration.setAttribute('aria-valuetext', describeDuration(seconds))
+  }
+  showDuration()
+  duration.addEventListener('input', showDuration)
+
+  // Lo elegido en el formulario. Un valor ausente o raro se corrige al por defecto.
+  const readOptions = (): ExerciseOptions => {
+    const checked = form.querySelector<HTMLInputElement>('input[name="difficulty"]:checked')
+    return {
+      durationSeconds: clampDuration(Number(duration.value)),
+      difficulty: parseDifficulty(checked?.value) ?? DEFAULT_DIFFICULTY,
+    }
+  }
 
   form.addEventListener('submit', (event) => {
     event.preventDefault()
     const text = input.value.trim()
     if (text === '') {
-      onStart(randomSeed())
+      onStart(randomSeed(), readOptions())
       return
     }
     const seed = parseSeed(text)
@@ -85,7 +155,7 @@ export function showMenu(container: HTMLElement, onStart: (seed: number) => void
       input.focus()
       return
     }
-    onStart(seed)
+    onStart(seed, readOptions())
   })
 
   input.addEventListener('input', () => {
