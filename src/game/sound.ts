@@ -25,13 +25,17 @@ export interface AudioBackend {
   now(): number
   isRunning(): boolean
   resume(): void
-  play(tone: Tone): void
+  play(tone: Tone, delay?: number): void
 }
 
 export interface ErrorSound {
   unlock(): void
   playError(hand: Hand): void
+  setEnabled(enabled: boolean): void
+  preview(): void
 }
+
+export const PREVIEW_GAP = 0.12
 
 // El audio se crea al primer `unlock()`, no al importar el módulo. Un fallo del audio nunca debe
 // romper el juego, por eso los errores se descartan: sin sonido, el ejercicio sigue igual.
@@ -39,9 +43,23 @@ export function createErrorSound(
   createBackend: () => AudioBackend | null = createWebAudioBackend,
 ): ErrorSound {
   let backend: AudioBackend | null = null
+  let enabled = true
   const lastPlayed: Record<Hand, number> = { left: -Infinity, right: -Infinity }
 
   return {
+    setEnabled(value) {
+      enabled = value
+    },
+    preview() {
+      const audio = backend
+      if (audio === null) return
+      try {
+        audio.play(ERROR_TONES.left)
+        audio.play(ERROR_TONES.right, ERROR_TONES.left.duration + PREVIEW_GAP)
+      } catch {
+        // Sin audio disponible.
+      }
+    },
     unlock() {
       try {
         backend ??= createBackend()
@@ -52,7 +70,7 @@ export function createErrorSound(
     },
     playError(hand) {
       const audio = backend
-      if (audio === null) return
+      if (!enabled || audio === null) return
       try {
         // Suspendido, el reloj no avanza y el pitido quedaría en cola hasta reanudar: se descarta.
         if (!audio.isRunning()) return
@@ -86,8 +104,8 @@ export function createWebAudioBackend(): AudioBackend | null {
     resume() {
       if (ctx.state !== 'running' && ctx.state !== 'closed') void ctx.resume().catch(() => undefined)
     },
-    play(tone) {
-      const start = ctx.currentTime
+    play(tone, delay = 0) {
+      const start = ctx.currentTime + delay
       const end = start + tone.duration
 
       const oscillator = ctx.createOscillator()

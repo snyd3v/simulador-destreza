@@ -26,6 +26,7 @@ const RESULTS_DELAY_MS = 1200
 // Un solo sonido para toda la sesión. El audio no se crea hasta el primer `unlock()`, que se llama
 // desde un gesto del usuario (el clic de empezar o de reanudar): antes el navegador no lo deja sonar.
 const errorSound = createErrorSound()
+errorSound.setEnabled(loadSettings().sound)
 
 // Libera lo que haya dejado la partida en curso (bucle y teclado).
 let stopGame: (() => void) | null = null
@@ -33,9 +34,19 @@ let stopGame: (() => void) | null = null
 function goToMenu(): void {
   stopGame?.()
   stopGame = null
-  showMenu(root, loadSettings(), (seed, options) => {
-    updateSettings(options)
-    startGame(seed, options)
+  showMenu(root, loadSettings(), {
+    onStart: (seed, options) => {
+      updateSettings(options)
+      startGame(seed, options)
+    },
+    onSoundChange: (enabled) => {
+      updateSettings({ sound: enabled })
+      errorSound.setEnabled(enabled)
+    },
+    onTestSound: () => {
+      errorSound.unlock() // clic: gesto válido para activar el audio
+      errorSound.preview()
+    },
   })
 }
 

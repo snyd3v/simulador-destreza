@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { ERROR_SOUND_COOLDOWN, ERROR_TONES, createErrorSound, type AudioBackend, type Tone } from './sound.ts'
+import {
+  ERROR_SOUND_COOLDOWN,
+  ERROR_TONES,
+  PREVIEW_GAP,
+  createErrorSound,
+  type AudioBackend,
+  type Tone,
+} from './sound.ts'
 
 // Audio falso: guarda lo que se «reproduce» y deja controlar el reloj y si está en marcha.
 function fakeBackend(options: { running?: boolean } = {}) {
@@ -7,15 +14,20 @@ function fakeBackend(options: { running?: boolean } = {}) {
   let running = options.running ?? true
   let resumed = 0
   const played: Tone[] = []
+  const delays: number[] = []
   const backend: AudioBackend = {
     now: () => time,
     isRunning: () => running,
     resume: () => void resumed++,
-    play: (tone) => void played.push(tone),
+    play: (tone, delay = 0) => {
+      played.push(tone)
+      delays.push(delay)
+    },
   }
   return {
     backend,
     played,
+    delays,
     advance: (seconds: number) => void (time += seconds),
     setRunning: (value: boolean) => void (running = value),
     resumeCalls: () => resumed,
@@ -153,6 +165,26 @@ describe('createErrorSound: pitidos', () => {
     expect(fake.played).toEqual([ERROR_TONES.left])
   })
 
+  it('silenciado no suena nada, y al activarlo vuelve a sonar', () => {
+    const { fake, sound } = ready()
+    sound.setEnabled(false)
+    sound.playError('left')
+    sound.playError('right')
+    expect(fake.played).toEqual([])
+
+    sound.setEnabled(true)
+    sound.playError('left')
+    expect(fake.played).toEqual([ERROR_TONES.left])
+  })
+
+  it('silenciar no impide crear ni reanudar el audio', () => {
+    const fake = fakeBackend()
+    const sound = createErrorSound(() => fake.backend)
+    sound.setEnabled(false)
+    sound.unlock()
+    expect(fake.resumeCalls()).toBe(1)
+  })
+
   it('si reproducir falla, el error no llega al juego', () => {
     const sound = createErrorSound(() => ({
       now: () => 0,
@@ -164,5 +196,66 @@ describe('createErrorSound: pitidos', () => {
     }))
     sound.unlock()
     expect(() => sound.playError('left')).not.toThrow()
+  })
+})
+
+describe('createErrorSound: prueba del sonido', () => {
+  it('reproduce el pitido de cada mano, la izquierda primero y la derecha justo después', () => {
+    const fake = fakeBackend()
+    const sound = createErrorSound(() => fake.backend)
+    sound.unlock()
+    sound.preview()
+    expect(fake.played).toEqual([ERROR_TONES.left, ERROR_TONES.right])
+    expect(fake.delays[0]).toBe(0)
+    expect(fake.delays[1]).toBeCloseTo(ERROR_TONES.left.duration + PREVIEW_GAP, 9)
+  })
+
+  it('suena aunque los pitidos de error estén silenciados', () => {
+    const fake = fakeBackend()
+    const sound = createErrorSound(() => fake.backend)
+    sound.unlock()
+    sound.setEnabled(false)
+    sound.preview()
+    expect(fake.played).toHaveLength(2)
+  })
+
+  it('se puede repetir sin esperar el enfriamiento', () => {
+    const fake = fakeBackend()
+    const sound = createErrorSound(() => fake.backend)
+    sound.unlock()
+    sound.preview()
+    sound.preview()
+    expect(fake.played).toHaveLength(4)
+  })
+
+  it('con el audio aún reanudándose queda programada, sin descartarse', () => {
+    const fake = fakeBackend({ running: false })
+    const sound = createErrorSound(() => fake.backend)
+    sound.unlock()
+    sound.preview()
+    expect(fake.played).toHaveLength(2)
+  })
+
+  it('sin unlock previo, o sin audio, no hace nada ni falla', () => {
+    const fake = fakeBackend()
+    createErrorSound(() => fake.backend).preview()
+    expect(fake.played).toEqual([])
+
+    const none = createErrorSound(() => null)
+    none.unlock()
+    expect(() => none.preview()).not.toThrow()
+  })
+
+  it('si reproducir falla, el error no llega a la interfaz', () => {
+    const sound = createErrorSound(() => ({
+      now: () => 0,
+      isRunning: () => true,
+      resume: () => undefined,
+      play: () => {
+        throw new Error('fallo de audio')
+      },
+    }))
+    sound.unlock()
+    expect(() => sound.preview()).not.toThrow()
   })
 })

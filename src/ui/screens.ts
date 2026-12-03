@@ -10,6 +10,7 @@ import {
 } from '../game/difficulty.ts'
 import { MAX_SEED, parseSeed, randomSeed } from '../game/rng.ts'
 import type { Difficulty, ExerciseOptions, ExerciseResult } from '../types.ts'
+import type { Settings } from './settings.ts'
 import { toggleTheme } from './theme.ts'
 
 // Textos de cada nivel para el menú.
@@ -41,11 +42,13 @@ function createThemeToggle(): HTMLButtonElement {
   return button
 }
 
-export function showMenu(
-  container: HTMLElement,
-  initial: ExerciseOptions,
-  onStart: (seed: number, options: ExerciseOptions) => void,
-): void {
+export interface MenuActions {
+  onStart: (seed: number, options: ExerciseOptions) => void
+  onSoundChange: (enabled: boolean) => void
+  onTestSound: () => void
+}
+
+export function showMenu(container: HTMLElement, initial: Settings, actions: MenuActions): void {
   const initialDuration = clampDuration(initial.durationSeconds)
   const difficultyChoices = DIFFICULTIES.map((difficulty) => {
     const { label, hint } = DIFFICULTY_INFO[difficulty]
@@ -99,6 +102,20 @@ export function showMenu(
         </div>
 
         <div class="option-group">
+          <div class="sound-row">
+            <label class="check" for="menu-sound">
+              <input id="menu-sound" type="checkbox"${initial.sound ? ' checked' : ''} aria-describedby="menu-sound-hint" />
+              Sonido de error
+            </label>
+            <button type="button" id="menu-sound-test"${initial.sound ? '' : ' disabled'}>Probar sonido</button>
+          </div>
+          <p id="menu-sound-hint" class="menu-hint">
+            Un pitido cuando una bolita se sale del camino: más grave y por la izquierda para la mano izquierda,
+            más agudo y por la derecha para la derecha.
+          </p>
+        </div>
+
+        <div class="option-group">
           <label for="menu-seed">Semilla <span class="optional">(opcional)</span></label>
           <input id="menu-seed" type="text" inputmode="numeric" autocomplete="off" placeholder="Recorrido nuevo" aria-describedby="menu-hint menu-error" />
           <p id="menu-hint" class="menu-hint">
@@ -122,7 +139,17 @@ export function showMenu(
   const error = container.querySelector<HTMLElement>('#menu-error')
   const duration = container.querySelector<HTMLInputElement>('#menu-duration')
   const durationValue = container.querySelector<HTMLOutputElement>('#menu-duration-value')
-  if (!form || !input || !error || !duration || !durationValue) throw new Error('Faltan elementos del menú')
+  const sound = container.querySelector<HTMLInputElement>('#menu-sound')
+  const soundTest = container.querySelector<HTMLButtonElement>('#menu-sound-test')
+  if (!form || !input || !error || !duration || !durationValue || !sound || !soundTest) {
+    throw new Error('Faltan elementos del menú')
+  }
+
+  sound.addEventListener('change', () => {
+    soundTest.disabled = !sound.checked
+    actions.onSoundChange(sound.checked)
+  })
+  soundTest.addEventListener('click', actions.onTestSound)
 
   // El valor se muestra como m:ss; para lectores de pantalla se dice en palabras.
   const showDuration = (): void => {
@@ -146,7 +173,7 @@ export function showMenu(
     event.preventDefault()
     const text = input.value.trim()
     if (text === '') {
-      onStart(randomSeed(), readOptions())
+      actions.onStart(randomSeed(), readOptions())
       return
     }
     const seed = parseSeed(text)
@@ -155,7 +182,7 @@ export function showMenu(
       input.focus()
       return
     }
-    onStart(seed, readOptions())
+    actions.onStart(seed, readOptions())
   })
 
   input.addEventListener('input', () => {

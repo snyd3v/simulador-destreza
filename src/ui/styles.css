@@ -501,6 +501,42 @@ input[type='range'] {
   font-size: var(--text-xs);
 }
 
+/* Sonido: casilla y botón de prueba en una fila */
+.sound-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.menu-form .check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  cursor: pointer;
+}
+
+input[type='checkbox'] {
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: 0;
+  accent-color: var(--color-accent-border);
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+button:disabled:hover {
+  background: var(--color-surface);
+}
+
+button:disabled:active {
+  transform: none;
+}
+
 .optional {
   color: var(--color-text-muted);
   font-weight: 400;
