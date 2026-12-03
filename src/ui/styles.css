@@ -773,6 +773,41 @@ button:disabled:active {
   gap: var(--space-3);
 }
 
+/* Tutorial: indicador de pasos, botones (uno o dos) y tecla ya probada */
+.tutorial-steps {
+  display: flex;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tutorial-steps li {
+  flex: 1;
+  height: 0.3rem;
+  border-radius: 999px;
+  background: var(--color-border-strong);
+  opacity: 0.45;
+}
+
+.tutorial-steps li.is-done,
+.tutorial-steps li.is-current {
+  background: var(--color-accent-border);
+  opacity: 1;
+}
+
+.tutorial-actions {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: var(--space-3);
+}
+
+.kt .keys kbd.is-seen:not(.is-down) {
+  border-color: var(--color-success);
+  color: var(--color-success);
+}
+
 /* Botón con aspecto de enlace, para acciones secundarias dentro de un texto */
 button.link {
   display: inline;

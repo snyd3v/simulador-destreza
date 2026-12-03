@@ -42,6 +42,23 @@ export function describeVerdict(verdict: KeyTestVerdict): VerdictText {
 
 const HAND_NAMES = { left: 'Mano izquierda', right: 'Mano derecha' } as const
 
+// Las cuatro teclas del juego agrupadas por mano. Cada `<kbd>` lleva su `event.code` en `data-code`
+// para que la pantalla que lo use pueda iluminarlo al pulsarla.
+export function renderHands(): string {
+  return (['left', 'right'] as const)
+    .map((hand) => {
+      const keys = TEST_KEYS.filter((key) => key.hand === hand)
+        .map((key) => `<kbd data-code="${key.code}">${key.label}</kbd>`)
+        .join('')
+      return `
+        <div class="hand">
+          <span class="hand-head"><span class="hand-dot hand-dot--${hand}" aria-hidden="true"></span>${HAND_NAMES[hand]}</span>
+          <span class="keys">${keys}</span>
+        </div>`
+    })
+    .join('')
+}
+
 function comboItems(snapshot: KeyTestSnapshot, essential: boolean): string {
   return snapshot.combos
     .filter((state) => state.combo.essential === essential)
@@ -56,18 +73,7 @@ function comboItems(snapshot: KeyTestSnapshot, essential: boolean): string {
 }
 
 export function showKeyTest(container: HTMLElement, onBack: () => void): () => void {
-  const hands = (['left', 'right'] as const)
-    .map((hand) => {
-      const keys = TEST_KEYS.filter((key) => key.hand === hand)
-        .map((key) => `<kbd data-code="${key.code}">${key.label}</kbd>`)
-        .join('')
-      return `
-        <div class="hand">
-          <span class="hand-head"><span class="hand-dot hand-dot--${hand}" aria-hidden="true"></span>${HAND_NAMES[hand]}</span>
-          <span class="keys">${keys}</span>
-        </div>`
-    })
-    .join('')
+  const hands = renderHands()
 
   container.innerHTML = `
     <main class="kt card">

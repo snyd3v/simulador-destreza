@@ -47,6 +47,7 @@ export interface MenuActions {
   onSoundChange: (enabled: boolean) => void
   onTestSound: () => void
   onKeyTest: () => void
+  onTutorial: () => void
 }
 
 export function showMenu(container: HTMLElement, initial: Settings, actions: MenuActions): void {
@@ -84,6 +85,7 @@ export function showMenu(container: HTMLElement, initial: Settings, actions: Men
       </section>
 
       <p class="menu-hint">
+        ¿Primera vez? <button type="button" id="menu-tutorial" class="link">Hacer el tutorial</button><br />
         ¿No sabes si tu teclado detecta las cuatro teclas a la vez?
         <button type="button" id="menu-keytest" class="link">Probar teclas</button>
       </p>
@@ -148,10 +150,12 @@ export function showMenu(container: HTMLElement, initial: Settings, actions: Men
   const sound = container.querySelector<HTMLInputElement>('#menu-sound')
   const soundTest = container.querySelector<HTMLButtonElement>('#menu-sound-test')
   const keyTest = container.querySelector<HTMLButtonElement>('#menu-keytest')
-  if (!form || !input || !error || !duration || !durationValue || !sound || !soundTest || !keyTest) {
+  const tutorial = container.querySelector<HTMLButtonElement>('#menu-tutorial')
+  if (!form || !input || !error || !duration || !durationValue || !sound || !soundTest || !keyTest || !tutorial) {
     throw new Error('Faltan elementos del menú')
   }
   keyTest.addEventListener('click', actions.onKeyTest)
+  tutorial.addEventListener('click', actions.onTutorial)
 
   sound.addEventListener('change', () => {
     soundTest.disabled = !sound.checked

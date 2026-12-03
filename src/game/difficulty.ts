@@ -36,15 +36,28 @@ export function clampDuration(seconds: number): number {
   return Math.min(MAX_DURATION, Math.max(MIN_DURATION, snapped))
 }
 
-// Configuración de un ejercicio. El largo del recorrido es `duración × velocidad vertical`: como la
-// velocidad vertical es constante, la meta llega justo cuando se agota el tiempo elegido.
-export function createGameConfig(options: ExerciseOptions, base: GameConfig = DEFAULT_CONFIG): GameConfig {
-  const preset = DIFFICULTY_PRESETS[options.difficulty]
+// El largo del recorrido es `duración × velocidad vertical`: como la velocidad vertical es
+// constante, la meta llega justo cuando se agota el tiempo.
+function buildConfig(difficulty: Difficulty, durationSeconds: number, base: GameConfig): GameConfig {
+  const preset = DIFFICULTY_PRESETS[difficulty]
   return {
     ...base,
     pathWidth: preset.pathWidth,
     verticalSpeed: preset.verticalSpeed,
     slopeFactor: preset.slopeFactor,
-    courseLength: clampDuration(options.durationSeconds) * preset.verticalSpeed,
+    courseLength: durationSeconds * preset.verticalSpeed,
   }
+}
+
+// Configuración de un ejercicio, con la duración llevada a los límites válidos.
+export function createGameConfig(options: ExerciseOptions, base: GameConfig = DEFAULT_CONFIG): GameConfig {
+  return buildConfig(options.difficulty, clampDuration(options.durationSeconds), base)
+}
+
+// Calentamiento del tutorial: nivel Fácil y muy corto. No es un ejercicio (no da resultados), así que
+// no está sujeto a la duración mínima de 60 s.
+export const WARMUP_SECONDS = 20
+
+export function createWarmupConfig(base: GameConfig = DEFAULT_CONFIG): GameConfig {
+  return buildConfig('easy', WARMUP_SECONDS, base)
 }

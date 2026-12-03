@@ -8,8 +8,10 @@ import {
   DURATION_STEP,
   MAX_DURATION,
   MIN_DURATION,
+  WARMUP_SECONDS,
   clampDuration,
   createGameConfig,
+  createWarmupConfig,
   parseDifficulty,
 } from './difficulty.ts'
 import { generatePath, generatePaths, maxPathSlope } from './path.ts'
@@ -152,6 +154,41 @@ describe('createGameConfig', () => {
     const easy = generatePath('left', 42, createGameConfig({ durationSeconds: 60, difficulty: 'easy' }))
     const hard = generatePath('left', 42, createGameConfig({ durationSeconds: 60, difficulty: 'hard' }))
     expect(easy.points).not.toEqual(hard.points)
+  })
+})
+
+describe('createWarmupConfig', () => {
+  const warmup = createWarmupConfig()
+
+  it('dura 20 s, menos que el mínimo de un ejercicio', () => {
+    expect(WARMUP_SECONDS).toBe(20)
+    expect(WARMUP_SECONDS).toBeLessThan(MIN_DURATION)
+    expect(warmup.courseLength).toBe(WARMUP_SECONDS * DIFFICULTY_PRESETS.easy.verticalSpeed)
+  })
+
+  it('usa el nivel Fácil y no cambia los controles', () => {
+    const easy = createGameConfig({ durationSeconds: MIN_DURATION, difficulty: 'easy' })
+    expect({ ...warmup, courseLength: 0 }).toEqual({ ...easy, courseLength: 0 })
+    expect(warmup.horizontalSpeed).toBe(DEFAULT_CONFIG.horizontalSpeed)
+  })
+
+  it('genera caminos seguibles para muchas semillas', () => {
+    const limit = maxPathSlope(warmup)
+    for (const seed of SEEDS) {
+      for (const path of Object.values(generatePaths(seed, warmup))) {
+        expect(path.length).toBe(warmup.courseLength)
+        for (let y = 0; y < path.length; y += STEP) {
+          const slope = Math.abs(path.centroX(y + STEP) - path.centroX(y)) / STEP
+          expect(slope).toBeLessThanOrEqual(limit + 1e-6)
+        }
+      }
+    }
+  })
+
+  it('createGameConfig sigue limitando la duración al mínimo', () => {
+    expect(createGameConfig({ durationSeconds: WARMUP_SECONDS, difficulty: 'easy' }).courseLength).toBe(
+      MIN_DURATION * DIFFICULTY_PRESETS.easy.verticalSpeed,
+    )
   })
 })
 
