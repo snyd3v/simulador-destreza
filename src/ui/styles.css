@@ -449,12 +449,6 @@ kbd {
   border-radius: 50%;
 }
 
-.choice-hint {
-  color: var(--color-text-muted);
-  font-size: var(--text-xs);
-  line-height: 1.35;
-}
-
 .choice:has(input:checked) {
   border-color: var(--color-accent-border);
   background: color-mix(in srgb, var(--color-accent) 18%, var(--color-bg));
@@ -499,6 +493,58 @@ input[type='range'] {
   color: var(--color-text-muted);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
+}
+
+/* Controles del menú en una franja compacta: cada mano, su nombre y sus teclas en una línea */
+.hands--compact .hand {
+  grid-auto-flow: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+}
+
+/* «Más opciones»: sonido y semilla, plegados */
+.more-options {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.more-options summary {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.more-options summary:hover {
+  background: var(--color-surface-hover);
+}
+
+/* Flecha que indica que se despliega, y gira al abrirse */
+.more-options summary::after {
+  content: '';
+  align-self: center;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-left: auto;
+  border-right: 2px solid var(--color-text-muted);
+  border-bottom: 2px solid var(--color-text-muted);
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform var(--transition);
+}
+
+.more-options[open] summary::after {
+  transform: translateY(2px) rotate(-135deg);
+}
+
+.more-body {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-2) var(--space-4) var(--space-4);
 }
 
 /* Sonido: casilla y botón de prueba en una fila */
@@ -556,6 +602,16 @@ button:disabled:active {
 
 .menu .primary {
   width: 100%;
+}
+
+.menu-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3);
+  margin-top: calc(var(--space-2) * -1);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
 }
 
 .menu-note {
@@ -840,9 +896,13 @@ button.link:active {
   }
 
   .hands,
-  .choices,
   .kt-combos {
     grid-template-columns: 1fr;
+  }
+
+  /* Las tarjetas de nivel solo llevan el nombre: caben en una fila */
+  .menu-form .choice {
+    padding: var(--space-3) var(--space-2);
   }
 
   .stat-value {

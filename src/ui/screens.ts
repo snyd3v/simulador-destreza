@@ -53,12 +53,10 @@ export interface MenuActions {
 export function showMenu(container: HTMLElement, initial: Settings, actions: MenuActions): void {
   const initialDuration = clampDuration(initial.durationSeconds)
   const difficultyChoices = DIFFICULTIES.map((difficulty) => {
-    const { label, hint } = DIFFICULTY_INFO[difficulty]
     return `
           <label class="choice">
-            <input type="radio" name="difficulty" value="${difficulty}"${difficulty === initial.difficulty ? ' checked' : ''} />
-            <span class="choice-title">${label}</span>
-            <span class="choice-hint">${hint}</span>
+            <input type="radio" name="difficulty" value="${difficulty}"${difficulty === initial.difficulty ? ' checked' : ''} aria-describedby="menu-level-hint" />
+            <span class="choice-title">${DIFFICULTY_INFO[difficulty].label}</span>
           </label>`
   }).join('')
 
@@ -69,32 +67,26 @@ export function showMenu(container: HTMLElement, initial: Settings, actions: Men
         <h1>Simulador de destreza motriz</h1>
         <p class="lead">
           Controla dos bolitas a la vez y mantenlas dentro de su camino hasta llegar a la meta.
-          Si una se sale, se cuenta un error y el ejercicio continúa.
         </p>
       </header>
 
-      <section class="hands" aria-label="Controles">
+      <section class="hands hands--compact" aria-label="Controles">
         <div class="hand">
-          <span class="hand-head"><span class="hand-dot hand-dot--left" aria-hidden="true"></span>Mano izquierda</span>
+          <span class="hand-head"><span class="hand-dot hand-dot--left" aria-hidden="true"></span>Izquierda</span>
           <span class="keys"><kbd>A</kbd><kbd>D</kbd></span>
         </div>
         <div class="hand">
-          <span class="hand-head"><span class="hand-dot hand-dot--right" aria-hidden="true"></span>Mano derecha</span>
+          <span class="hand-head"><span class="hand-dot hand-dot--right" aria-hidden="true"></span>Derecha</span>
           <span class="keys"><kbd>←</kbd><kbd>→</kbd></span>
         </div>
       </section>
-
-      <p class="menu-hint">
-        ¿Primera vez? <button type="button" id="menu-tutorial" class="link">Hacer el tutorial</button><br />
-        ¿No sabes si tu teclado detecta las cuatro teclas a la vez?
-        <button type="button" id="menu-keytest" class="link">Probar teclas</button>
-      </p>
 
       <form id="menu-form" class="menu-form" novalidate>
         <fieldset class="option-group">
           <legend>Nivel de dificultad</legend>
           <div class="choices">${difficultyChoices}
           </div>
+          <p id="menu-level-hint" class="menu-hint">${DIFFICULTY_INFO[initial.difficulty].hint}</p>
         </fieldset>
 
         <div class="option-group">
@@ -109,31 +101,42 @@ export function showMenu(container: HTMLElement, initial: Settings, actions: Men
           </div>
         </div>
 
-        <div class="option-group">
-          <div class="sound-row">
-            <label class="check" for="menu-sound">
-              <input id="menu-sound" type="checkbox"${initial.sound ? ' checked' : ''} aria-describedby="menu-sound-hint" />
-              Sonido de error
-            </label>
-            <button type="button" id="menu-sound-test"${initial.sound ? '' : ' disabled'}>Probar sonido</button>
-          </div>
-          <p id="menu-sound-hint" class="menu-hint">
-            Un pitido cuando una bolita se sale del camino: más grave y por la izquierda para la mano izquierda,
-            más agudo y por la derecha para la derecha.
-          </p>
-        </div>
+        <details id="menu-more" class="more-options">
+          <summary>Más opciones <span class="optional">sonido y semilla</span></summary>
 
-        <div class="option-group">
-          <label for="menu-seed">Semilla <span class="optional">(opcional)</span></label>
-          <input id="menu-seed" type="text" inputmode="numeric" autocomplete="off" placeholder="Recorrido nuevo" aria-describedby="menu-hint menu-error" />
-          <p id="menu-hint" class="menu-hint">
-            Con la misma semilla, nivel y duración se repiten los mismos recorridos, útil para comparar.
-          </p>
-          <p id="menu-error" class="menu-error" role="alert"></p>
-        </div>
+          <div class="more-body">
+            <div class="option-group">
+              <div class="sound-row">
+                <label class="check" for="menu-sound">
+                  <input id="menu-sound" type="checkbox"${initial.sound ? ' checked' : ''} aria-describedby="menu-sound-hint" />
+                  Sonido de error
+                </label>
+                <button type="button" id="menu-sound-test"${initial.sound ? '' : ' disabled'}>Probar sonido</button>
+              </div>
+              <p id="menu-sound-hint" class="menu-hint">
+                Un pitido distinto para cada mano cuando una bolita se sale del camino.
+              </p>
+            </div>
+
+            <div class="option-group">
+              <label for="menu-seed">Semilla <span class="optional">(opcional)</span></label>
+              <input id="menu-seed" type="text" inputmode="numeric" autocomplete="off" placeholder="Recorrido nuevo" aria-describedby="menu-hint menu-error" />
+              <p id="menu-hint" class="menu-hint">
+                Con la misma semilla, nivel y duración se repiten los mismos recorridos.
+              </p>
+              <p id="menu-error" class="menu-error" role="alert"></p>
+            </div>
+          </div>
+        </details>
 
         <button type="submit" class="primary large">Comenzar</button>
       </form>
+
+      <p class="menu-links">
+        <button type="button" id="menu-tutorial" class="link">Hacer el tutorial</button>
+        <span aria-hidden="true">·</span>
+        <button type="button" id="menu-keytest" class="link">Probar teclas</button>
+      </p>
 
       <p class="menu-note">
         Herramienta de práctica. No reproduce ni sustituye ninguna prueba oficial.
@@ -151,11 +154,24 @@ export function showMenu(container: HTMLElement, initial: Settings, actions: Men
   const soundTest = container.querySelector<HTMLButtonElement>('#menu-sound-test')
   const keyTest = container.querySelector<HTMLButtonElement>('#menu-keytest')
   const tutorial = container.querySelector<HTMLButtonElement>('#menu-tutorial')
-  if (!form || !input || !error || !duration || !durationValue || !sound || !soundTest || !keyTest || !tutorial) {
+  const more = container.querySelector<HTMLDetailsElement>('#menu-more')
+  const levelHint = container.querySelector<HTMLElement>('#menu-level-hint')
+  if (
+    !form || !input || !error || !duration || !durationValue || !sound || !soundTest || !keyTest ||
+    !tutorial || !more || !levelHint
+  ) {
     throw new Error('Faltan elementos del menú')
   }
   keyTest.addEventListener('click', actions.onKeyTest)
   tutorial.addEventListener('click', actions.onTutorial)
+
+  // Cada tarjeta solo lleva el nombre; la descripción del nivel elegido va debajo.
+  form.addEventListener('change', (event) => {
+    const target = event.target
+    if (!(target instanceof HTMLInputElement) || target.name !== 'difficulty') return
+    const difficulty = parseDifficulty(target.value)
+    if (difficulty !== null) levelHint.textContent = DIFFICULTY_INFO[difficulty].hint
+  })
 
   sound.addEventListener('change', () => {
     soundTest.disabled = !sound.checked
@@ -191,6 +207,7 @@ export function showMenu(container: HTMLElement, initial: Settings, actions: Men
     const seed = parseSeed(text)
     if (seed === null) {
       error.textContent = `La semilla debe ser un número entero entre 0 y ${MAX_SEED}.`
+      more.open = true // el error está dentro de «Más opciones»
       input.focus()
       return
     }
