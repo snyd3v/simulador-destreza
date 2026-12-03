@@ -29,7 +29,7 @@ const MOON_ICON = `<svg ${ICON_ATTRIBUTES} data-icon="moon"><path d="M21 12.79A9
 
 // Botón de la esquina para cambiar entre tema claro y oscuro. Muestra el sol en el tema oscuro y
 // la luna en el claro (el que se activará al pulsar); el icono lo elige el CSS según `data-theme`.
-function createThemeToggle(): HTMLButtonElement {
+export function createThemeToggle(): HTMLButtonElement {
   const button = document.createElement('button')
   button.type = 'button'
   button.className = 'theme-toggle'
@@ -46,6 +46,7 @@ export interface MenuActions {
   onStart: (seed: number, options: ExerciseOptions) => void
   onSoundChange: (enabled: boolean) => void
   onTestSound: () => void
+  onKeyTest: () => void
 }
 
 export function showMenu(container: HTMLElement, initial: Settings, actions: MenuActions): void {
@@ -81,6 +82,11 @@ export function showMenu(container: HTMLElement, initial: Settings, actions: Men
           <span class="keys"><kbd>←</kbd><kbd>→</kbd></span>
         </div>
       </section>
+
+      <p class="menu-hint">
+        ¿No sabes si tu teclado detecta las cuatro teclas a la vez?
+        <button type="button" id="menu-keytest" class="link">Probar teclas</button>
+      </p>
 
       <form id="menu-form" class="menu-form" novalidate>
         <fieldset class="option-group">
@@ -141,9 +147,11 @@ export function showMenu(container: HTMLElement, initial: Settings, actions: Men
   const durationValue = container.querySelector<HTMLOutputElement>('#menu-duration-value')
   const sound = container.querySelector<HTMLInputElement>('#menu-sound')
   const soundTest = container.querySelector<HTMLButtonElement>('#menu-sound-test')
-  if (!form || !input || !error || !duration || !durationValue || !sound || !soundTest) {
+  const keyTest = container.querySelector<HTMLButtonElement>('#menu-keytest')
+  if (!form || !input || !error || !duration || !durationValue || !sound || !soundTest || !keyTest) {
     throw new Error('Faltan elementos del menú')
   }
+  keyTest.addEventListener('click', actions.onKeyTest)
 
   sound.addEventListener('change', () => {
     soundTest.disabled = !sound.checked

@@ -669,21 +669,68 @@ button:disabled:active {
 }
 
 /* ==========================================================================
-   Página de prueba de teclado (solo desarrollo)
+   Pantalla «Probar teclas»
    ========================================================================== */
 
 .kt h2 {
   font-size: var(--text-md);
 }
 
-.kt-pressed {
-  min-height: 1.5em;
-  font-family: var(--font-mono);
-  font-size: var(--text-md);
+.kt-group {
+  display: grid;
+  gap: var(--space-2);
+}
+
+/* Las cuatro teclas del juego, más grandes; la pulsada se hunde y se rellena */
+.kt .keys kbd {
+  min-width: 3.25rem;
+  height: 3.25rem;
+  font-size: var(--text-lg);
+  transition:
+    background-color var(--transition),
+    border-color var(--transition),
+    transform 0.05s ease;
+}
+
+.kt .keys kbd.is-down {
+  border-color: var(--color-accent-border);
+  border-bottom-width: 1px;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  transform: translateY(2px);
+}
+
+/* Veredicto: cambia de borde según vaya la prueba */
+.kt-verdict {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+}
+
+.kt-verdict[data-status='ok'] {
+  border-color: var(--color-success);
+  background: color-mix(in srgb, var(--color-success) 12%, var(--color-bg));
+}
+
+.kt-verdict-title {
+  font-weight: 700;
+}
+
+.kt-verdict[data-status='ok'] .kt-verdict-title {
+  color: var(--color-success);
+}
+
+.kt-verdict-text {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
 }
 
 .kt-combos {
   display: grid;
+  grid-template-columns: repeat(2, 1fr);
   gap: var(--space-2);
   margin: 0;
   padding: 0;
@@ -691,10 +738,15 @@ button:disabled:active {
 }
 
 .kt-combos li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-sm);
   font-family: var(--font-mono);
+  font-size: var(--text-sm);
   transition:
     border-color var(--transition),
     background-color var(--transition);
@@ -702,6 +754,7 @@ button:disabled:active {
 
 .kt-combos li.active {
   border-color: var(--color-accent-border);
+  box-shadow: inset 0 0 0 1px var(--color-accent-border);
 }
 
 .kt-combos li.ok {
@@ -709,9 +762,37 @@ button:disabled:active {
   background: color-mix(in srgb, var(--color-success) 15%, transparent);
 }
 
-.kt-combos li.ok::after {
-  content: ' ✓';
+.kt-check {
   color: var(--color-success);
+  font-weight: 700;
+}
+
+.kt-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+
+/* Botón con aspecto de enlace, para acciones secundarias dentro de un texto */
+button.link {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent-text);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+button.link:hover {
+  background: none;
+  text-decoration-thickness: 2px;
+}
+
+button.link:active {
+  transform: none;
 }
 
 /* ==========================================================================
@@ -724,7 +805,8 @@ button:disabled:active {
   }
 
   .hands,
-  .choices {
+  .choices,
+  .kt-combos {
     grid-template-columns: 1fr;
   }
 

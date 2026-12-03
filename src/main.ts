@@ -8,6 +8,7 @@ import { drawCountdown, drawGame, drawPause, setupCanvas } from './game/renderer
 import { randomSeed } from './game/rng.ts'
 import { createSimulation, getExerciseResult, stepSimulation } from './game/simulation.ts'
 import { createErrorSound } from './game/sound.ts'
+import { showKeyTest } from './ui/keytest-screen.ts'
 import { showMenu, showResults } from './ui/screens.ts'
 import { readPalette } from './ui/palette.ts'
 import { loadSettings, updateSettings } from './ui/settings.ts'
@@ -47,7 +48,13 @@ function goToMenu(): void {
       errorSound.unlock() // clic: gesto válido para activar el audio
       errorSound.preview()
     },
+    onKeyTest: goToKeyTest,
   })
+}
+
+function goToKeyTest(): void {
+  stopGame?.()
+  stopGame = showKeyTest(root, goToMenu)
 }
 
 function startGame(seed: number, options: ExerciseOptions): void {

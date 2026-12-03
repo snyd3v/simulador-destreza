@@ -38,9 +38,8 @@ pnpm build     # comprueba tipos y genera dist/
 pnpm preview   # sirve dist/ localmente
 ```
 
-Con `pnpm dev` está también `/keyboard-test.html`, una página para comprobar qué
-combinaciones de teclas detecta tu teclado (algunos limitan las pulsaciones
-simultáneas). No se incluye en el build.
+Para comprobar que tu teclado detecta una tecla de cada mano a la vez (algunos
+limitan las pulsaciones simultáneas), usa «Probar teclas» en el menú de la app.
 
 ## Publicación
 
