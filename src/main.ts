@@ -7,6 +7,7 @@ import { generatePaths } from './game/path.ts'
 import { drawCountdown, drawGame, drawPause, setupCanvas } from './game/renderer.ts'
 import { randomSeed } from './game/rng.ts'
 import { createSimulation, getExerciseResult, stepSimulation } from './game/simulation.ts'
+import { createErrorSound } from './game/sound.ts'
 import { showMenu, showResults } from './ui/screens.ts'
 import { readPalette } from './ui/palette.ts'
 import { loadSettings, updateSettings } from './ui/settings.ts'
@@ -22,6 +23,10 @@ const root: HTMLDivElement = app
 // Pausa entre llegar a la meta y mostrar los resultados.
 const RESULTS_DELAY_MS = 1200
 
+// Un solo sonido para toda la sesión. El audio no se crea hasta el primer `unlock()`, que se llama
+// desde un gesto del usuario (el clic de empezar o de reanudar): antes el navegador no lo deja sonar.
+const errorSound = createErrorSound()
+
 // Libera lo que haya dejado la partida en curso (bucle y teclado).
 let stopGame: (() => void) | null = null
 
@@ -36,6 +41,7 @@ function goToMenu(): void {
 
 function startGame(seed: number, options: ExerciseOptions): void {
   stopGame?.()
+  errorSound.unlock() // se llega aquí desde un clic: el navegador permite activar el audio
 
   root.innerHTML = `
     <div class="game">
@@ -90,11 +96,12 @@ function startGame(seed: number, options: ExerciseOptions): void {
     }
     if (phase !== 'playing') return
 
-    stepSimulation(
+    const newErrors = stepSimulation(
       state,
       { left: input.direction('left'), right: input.direction('right') },
       (now - last) / 1000,
     )
+    for (const hand of newErrors) errorSound.playError(hand)
     last = now
     drawGame(ctx, state, layout, palette)
 
@@ -120,6 +127,8 @@ function startGame(seed: number, options: ExerciseOptions): void {
 
   // Reanuda con una cuenta corta; el cronómetro sigue donde se quedó.
   function resume(): void {
+    // Clic o espacio: gesto válido para reanudar el audio si el navegador lo suspendió.
+    errorSound.unlock()
     if (phase !== 'paused') return
     phase = 'countdown'
     countdownTotal = RESUME_COUNTDOWN_SECONDS
